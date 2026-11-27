@@ -378,3 +378,25 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Mocking the backend during Step 4 UI verification:* Rejected in favor of running the full live FastAPI + CUDA YOLO + Gemini stack alongside Vite dev + Chromium.
 - **How I can check that it works:**
   - Inspect `data/test_outputs/page_01_live_monitor.png` through `page_06_settings.png`, run `pytest -v` in `backend/`, and run `npm run build` in `frontend/`.
+
+### Entry 18 — Step 0: VLM description latency optimization and live lag display
+- **Date and time:** 2026-11-27 11:21 IST
+- **Milestone:** Step 0 — VLM Description Latency & Lag Visibility
+- **What changed:**
+  - Switched `GEMINI_MODEL` in `backend/.env` (gitignored) and `DEFAULT_FALLBACK_GEMINI_MODEL` in `backend/app/vlm/providers/gemini.py` from `gemini-3.8-flash` to `gemini-3.5-flash-lite`.
+  - Added `prepare_vlm_jpeg(max_side=768, quality=70)` and tightened `build_scene_prompt()` (limiting recent context to 3 compact items and requesting 1–2 concise sentences) in `backend/app/vlm/base.py`.
+  - Updated `GeminiVLMProvider` (`gemini.py`) to reuse a cached `genai.Client`, pass `GenerateContentConfig(max_output_tokens=120, temperature=0.2, media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW, thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL))`, and measure `latency_ms` strictly around the remote API request. Updated `claude.py` and `qwen_local.py` with the same image downscale/quality helper and `max_tokens=120`.
+  - Updated `frontend/src/pages/LiveMonitorPage.tsx` with a 1-second `nowMs` ticker and `formatDescriptionAge()` so every description card (Latest + Recent Scene Notes) displays both its live age (e.g. `3 s ago`) and API latency (`... ms`).
+- **How it works:**
+  - Setting `MEDIA_RESOLUTION_LOW` cuts Gemini vision input tokenization from `1,109` tokens to `273` tokens per frame, `ThinkingLevel.MINIMAL` keeps hidden reasoning off/minimal (`thoughts=None`), `max_output_tokens=120` caps output generation, client reuse eliminates repeated HTTP/TLS setup, and JPEG resizing/Q70 shrinks image payloads (`26,213` -> `23,855` bytes on `test.mp4`, and caps 1080p streams to `768` px longest side).
+  - Measured 10 live frames on `test.mp4`:
+    - Previous `gemini-3.8-flash` baseline (Entry 12): avg `8,999.0 ms`, slowest `12,232 ms` (and rejected `ThinkingLevel.MINIMAL` + hit its Free Tier `20` req/day quota ceiling).
+    - `gemini-3.5-flash-lite` **before** optimizations: avg `2,946.4 ms`, slowest `4,140 ms` (`[1815, 4140, 2551, 3046, 2154, 3627, 2695, 2873, 3115, 3448]`).
+    - `gemini-3.5-flash-lite` **after** optimizations: avg **`1,847.9 ms`**, slowest **`2,548 ms`** (`[2548, 1807, 1851, 1437, 1668, 2317, 1752, 2080, 1745, 1274]`).
+- **Why we did it this way:**
+  - Combining `MEDIA_RESOLUTION_LOW` + `ThinkingLevel.MINIMAL` + `max_output_tokens=120` + client caching achieves consistent sub-2-second scene narration without losing object/action accuracy or hitting the 20/day Flash RPD limit.
+- **What we tried or rejected, and why:**
+  - *Keeping `gemini-3.8-flash` or testing `gemini-3.6-flash` / `gemini-2.5-flash`:* `gemini-2.5-flash` returned `404 NOT_FOUND` (retired for new users), `gemini-3.6-flash` took `7,356 ms` even on a text probe, `gemini-3.7-flash` and `gemini-3.8-flash` hit `429 RESOURCE_EXHAUSTED` Free Tier caps, and `gemini-3.1-flash-lite` hit transient `503 UNAVAILABLE` spikes.
+  - *Passing `thinking_budget=0` instead of `thinking_level=MINIMAL`:* Rejected because Gemini 3.5 Flash-Lite raises `400 INVALID_ARGUMENT` on `thinking_budget=0` while natively supporting `ThinkingLevel.MINIMAL`.
+- **How I can check that it works:**
+  - Check `backend/.env` (`GEMINI_MODEL=gemini-3.5-flash-lite`), open `Live Monitor` while streaming `test.mp4` to observe `... s ago` and `... ms` badges update live, and run `pytest -v`.

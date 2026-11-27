@@ -1,13 +1,43 @@
-"""Abstract provider contract and shared schemas for VLM scene description."""
+"""Abstract provider contract, frame compression, and shared schemas for VLM."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
+import cv2
+import numpy as np
 from pydantic import BaseModel, Field
 
 AI_DISCLAIMER = "AI-generated description; may be inaccurate."
+
+
+def prepare_vlm_jpeg(
+    frame_jpeg: bytes,
+    *,
+    max_side: int = 768,
+    quality: int = 70,
+) -> bytes:
+    """Downscale image so longest side <= ``max_side`` px and re-encode at JPEG ``quality``."""
+    if not frame_jpeg:
+        return frame_jpeg
+    arr = np.frombuffer(frame_jpeg, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        return frame_jpeg
+
+    h, w = img.shape[:2]
+    longest = max(h, w)
+    if longest > max_side and longest > 0:
+        scale = max_side / float(longest)
+        new_w = max(1, int(round(w * scale)))
+        new_h = max(1, int(round(h * scale)))
+        img = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+    ok, encoded = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)])
+    if not ok:
+        return frame_jpeg
+    return encoded.tobytes()
 
 
 class DetectorSummary(BaseModel):
@@ -65,24 +95,19 @@ def build_scene_prompt(
     detector_summary: DetectorSummary,
     recent_events: list[dict[str, Any]],
 ) -> str:
-    """Create a grounded prompt that reduces VLM hallucination."""
+    """Create a concise, strictly grounded prompt for low-latency scene narration."""
     counts = (
         ", ".join(f"{cnt} {cls}" for cls, cnt in sorted(detector_summary.class_counts.items()))
-        or "no objects detected"
+        or "none"
     )
     events_lines = [
-        f"- {ev.get('event_type')}: {ev.get('label')} (conf={ev.get('confidence')})"
-        for ev in recent_events[:5]
+        f"{ev.get('event_type')}: {ev.get('label')}"
+        for ev in recent_events[:3]
     ]
-    events_block = "\n".join(events_lines) if events_lines else "- none"
+    events_block = "; ".join(events_lines) if events_lines else "none"
 
     return (
-        "You are describing a live fixed-camera monitoring scene for an operations log.\n"
-        "Strict rules:\n"
-        "1. Describe ONLY what is clearly visible in this image and consistent with the detector counts.\n"
-        "2. Do NOT guess identities, names, ages, genders, or off-camera motives.\n"
-        "3. If something is unclear or occluded, say it is unclear.\n"
-        "4. Respond in 1 to 2 concise plain-English sentences.\n\n"
-        f"Detector summary (frame #{detector_summary.frame_id}): {counts}.\n"
-        f"Recent tracked events:\n{events_block}\n"
+        "Fixed-camera security log. Describe ONLY visible facts consistent with counts in 1-2 short "
+        "plain sentences. Never guess identity, age, gender, or motives; state if unclear.\n"
+        f"Detections (#{detector_summary.frame_id}): {counts}. Recent: {events_block}."
     )

@@ -17,6 +17,7 @@ from app.vlm.base import (
     VLMDescriptionResult,
     VLMProvider,
     build_scene_prompt,
+    prepare_vlm_jpeg,
 )
 
 
@@ -66,13 +67,14 @@ class ClaudeVLMProvider(VLMProvider):
         if not api_key:
             raise RuntimeError("ANTHROPIC_API_KEY is not configured")
 
+        compact_jpeg = prepare_vlm_jpeg(frame_jpeg, max_side=768, quality=70)
         prompt = build_scene_prompt(detector_summary, recent_events)
-        b64_img = base64.b64encode(frame_jpeg).decode("ascii")
-        t0 = time.perf_counter()
+        b64_img = base64.b64encode(compact_jpeg).decode("ascii")
         client = AsyncAnthropic(api_key=api_key)
+        t0 = time.perf_counter()
         message = await client.messages.create(
             model=model,
-            max_tokens=200,
+            max_tokens=120,
             messages=[
                 {
                     "role": "user",

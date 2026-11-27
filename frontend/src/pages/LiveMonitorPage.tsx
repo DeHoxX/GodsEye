@@ -48,6 +48,15 @@ interface LiveMonitorPageProps {
   health: HealthInfo | null;
 }
 
+export function formatDescriptionAge(timestampMs: number, nowMs: number): string {
+  const diffSec = Math.max(0, Math.floor((nowMs - timestampMs) / 1000));
+  if (diffSec < 60) return `${diffSec} s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  return `${diffHr} h ago`;
+}
+
 export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   sources,
   selectedSourceId,
@@ -63,8 +72,14 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   const [latestHeader, setLatestHeader] = useState<StreamFrameHeader | null>(null);
   const [events, setEvents] = useState<EventItem[]>([]);
   const [descriptions, setDescriptions] = useState<DescriptionItem[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const selectedSource = useMemo(
     () => sources.find((s) => s.id === selectedSourceId) ?? sources[0] ?? null,
@@ -448,6 +463,9 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                     <Badge tone="surface">
                       {latestDescription.provider} / {latestDescription.model}
                     </Badge>
+                    <Badge tone="lime">
+                      {formatDescriptionAge(latestDescription.timestamp_ms, nowMs)}
+                    </Badge>
                     <span>Latency: {latestDescription.latency_ms} ms</span>
                     <span>·</span>
                     <span>{new Date(latestDescription.timestamp_ms).toLocaleTimeString()}</span>
@@ -464,10 +482,16 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                             key={desc.id}
                             className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs text-[var(--text-secondary)]"
                           >
-                            <span className="mr-2 font-mono text-[10px] text-[var(--accent-lime)]">
-                              {new Date(desc.timestamp_ms).toLocaleTimeString()}
-                            </span>
-                            {desc.summary}
+                            <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                              <span className="text-[var(--accent-lime)]">
+                                {formatDescriptionAge(desc.timestamp_ms, nowMs)}
+                              </span>
+                              <span>·</span>
+                              <span>{desc.latency_ms} ms</span>
+                              <span>·</span>
+                              <span>{new Date(desc.timestamp_ms).toLocaleTimeString()}</span>
+                            </div>
+                            <p className="text-[var(--text-primary)]">{desc.summary}</p>
                           </div>
                         ))}
                       </div>

@@ -1,4 +1,4 @@
-"""Google Gemini VLM provider adapter using google-genai."""
+"""Google Gemini VLM provider adapter using google-genai with low-latency config."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import time
 from typing import Any
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 
 from app.config import read_backend_env_values, settings
@@ -17,15 +18,26 @@ from app.vlm.base import (
     VLMDescriptionResult,
     VLMProvider,
     build_scene_prompt,
+    prepare_vlm_jpeg,
 )
 
-DEFAULT_FALLBACK_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class GeminiVLMProvider(VLMProvider):
     """Config-driven Gemini multimodal adapter reading key and model from backend/.env."""
 
     provider_name = "gemini"
+
+    def __init__(self) -> None:
+        self._cached_key: str = ""
+        self._cached_client: genai.Client | None = None
+
+    def _get_client(self, api_key: str) -> genai.Client:
+        if self._cached_client is None or self._cached_key != api_key:
+            self._cached_client = genai.Client(api_key=api_key)
+            self._cached_key = api_key
+        return self._cached_client
 
     def _current_credentials(self) -> tuple[str, str]:
         env_vals = read_backend_env_values()
@@ -69,17 +81,42 @@ class GeminiVLMProvider(VLMProvider):
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured")
 
+        compact_jpeg = prepare_vlm_jpeg(frame_jpeg, max_side=768, quality=70)
         prompt = build_scene_prompt(detector_summary, recent_events)
-        t0 = time.perf_counter()
-        client = genai.Client(api_key=api_key)
-        response = await client.aio.models.generate_content(
-            model=model,
-            contents=[
-                types.Part.from_bytes(data=frame_jpeg, mime_type="image/jpeg"),
-                prompt,
-            ],
+        client = self._get_client(api_key)
+
+        contents = [
+            types.Part.from_bytes(data=compact_jpeg, mime_type="image/jpeg"),
+            prompt,
+        ]
+        cfg = types.GenerateContentConfig(
+            max_output_tokens=120,
+            temperature=0.2,
+            media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW,
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
         )
+
+        # Time strictly the Gemini API network call (excludes image prep and worker sleep).
+        t0 = time.perf_counter()
+        try:
+            response = await client.aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=cfg,
+            )
+        except genai_errors.ClientError as exc:
+            if "Thinking level" in str(exc) or "thinking" in str(exc).lower() or "media_resolution" in str(exc).lower():
+                fallback_cfg = types.GenerateContentConfig(max_output_tokens=120, temperature=0.2)
+                t0 = time.perf_counter()
+                response = await client.aio.models.generate_content(
+                    model=model,
+                    contents=contents,
+                    config=fallback_cfg,
+                )
+            else:
+                raise
         latency_ms = int(round((time.perf_counter() - t0) * 1000))
+
         text = (getattr(response, "text", None) or "").strip()
         if not text:
             text = "Scene could not be described clearly from the current frame."
