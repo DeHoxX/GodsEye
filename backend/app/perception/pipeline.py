@@ -20,6 +20,7 @@ from app.perception.overlay import render_overlay_and_encode
 if TYPE_CHECKING:
     from app.events.bus import EventBus
     from app.events.engine import EventEngine
+    from app.modules.registry import ModuleRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -35,12 +36,14 @@ class PerceptionPipeline:
         *,
         event_engine: EventEngine | None = None,
         event_bus: EventBus | None = None,
+        module_registry: ModuleRegistry | None = None,
     ) -> None:
         self.config = config
         self.capture_worker = capture_worker
         self.detector = detector
         self.event_engine = event_engine
         self.event_bus = event_bus
+        self.module_registry = module_registry
         self.annotated_slot: LatestSlot[AnnotatedFramePacket] = LatestSlot()
 
         self._stop_event = threading.Event()
@@ -80,6 +83,8 @@ class PerceptionPipeline:
         self.active_tracks = 0
         if self.event_engine is not None:
             self.event_engine.reset_source(self.config.id)
+        if self.module_registry is not None:
+            self.module_registry.reset_source(self.config.id)
 
     def _run_loop(self) -> None:
         last_capture_seq = 0
@@ -127,6 +132,12 @@ class PerceptionPipeline:
                 + self.annotated_slot.dropped_count
             )
 
+            roi_polygons = (
+                self.module_registry.get_active_zones(self.config.id)
+                if self.module_registry is not None
+                else None
+            )
+
             jpeg_bytes, out_w, out_h = render_overlay_and_encode(
                 packet.bgr,
                 detections,
@@ -134,18 +145,27 @@ class PerceptionPipeline:
                 capture_fps=self.capture_worker.capture_fps,
                 detection_fps=self.detection_fps,
                 dropped_frames=total_dropped,
+                roi_polygons=roi_polygons,
             )
 
-            if should_detect and self.event_engine is not None and self.event_bus is not None:
-                try:
-                    candidates = self.event_engine.process_detections(packet, detections)
-                    for cand in candidates:
-                        self.event_bus.publish_threadsafe(
-                            "candidate_event",
-                            {"candidate": cand, "jpeg_bytes": jpeg_bytes},
-                        )
-                except Exception as exc:  # pragma: no cover - defensive runtime guard
-                    logger.exception("EventEngine error for source %s: %s", self.config.id, exc)
+            if should_detect and self.event_bus is not None:
+                all_candidates = []
+                if self.event_engine is not None:
+                    try:
+                        all_candidates.extend(self.event_engine.process_detections(packet, detections))
+                    except Exception as exc:  # pragma: no cover - defensive runtime guard
+                        logger.exception("EventEngine error for source %s: %s", self.config.id, exc)
+                if self.module_registry is not None:
+                    try:
+                        all_candidates.extend(self.module_registry.evaluate_frame(packet, detections))
+                    except Exception as exc:  # pragma: no cover - defensive runtime guard
+                        logger.exception("ModuleRegistry error for source %s: %s", self.config.id, exc)
+
+                for cand in all_candidates:
+                    self.event_bus.publish_threadsafe(
+                        "candidate_event",
+                        {"candidate": cand, "jpeg_bytes": jpeg_bytes},
+                    )
 
             annotated = AnnotatedFramePacket(
                 source_id=self.config.id,

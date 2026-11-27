@@ -24,6 +24,7 @@ from app.perception.pipeline import PerceptionPipeline
 if TYPE_CHECKING:
     from app.events.bus import EventBus
     from app.events.engine import EventEngine
+    from app.modules.registry import ModuleRegistry
 
 
 @dataclass
@@ -42,10 +43,12 @@ class SourceManager:
         *,
         event_engine: EventEngine | None = None,
         event_bus: EventBus | None = None,
+        module_registry: ModuleRegistry | None = None,
     ) -> None:
         self._detector = detector
         self._event_engine = event_engine
         self._event_bus = event_bus
+        self._module_registry = module_registry
         self._lock = threading.RLock()
         self._sources: dict[str, _ManagedSource] = {}
 
@@ -112,6 +115,7 @@ class SourceManager:
             self._detector,
             event_engine=self._event_engine,
             event_bus=self._event_bus,
+            module_registry=self._module_registry,
         )
         entry.capture = capture
         entry.pipeline = pipeline
@@ -127,6 +131,8 @@ class SourceManager:
             entry.capture = None
         if self._event_engine is not None:
             self._event_engine.reset_source(entry.config.id)
+        if self._module_registry is not None:
+            self._module_registry.reset_source(entry.config.id)
 
     def list_sources(self) -> list[SourcePublic]:
         with self._lock:

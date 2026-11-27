@@ -341,3 +341,21 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Retaining Milestone (a)'s neutral gray/slate utility classes or Arch-Nemesis's black/orange accents:* Rejected and audited out so every surface and control uses the green CSS variables.
 - **How I can check that it works:**
   - Run `npm run build` in `frontend/` and `pytest -v` in `backend/`, then browse `/`, `/sources`, `/modules`, `/events`, `/triggers`, and `/settings`.
+
+### Entry 16 — Step 3: Milestone (e) detection module system and Modules UI
+- **Date and time:** 2026-11-27 10:56 IST
+- **Milestone:** Milestone (e) — Detection Module System
+- **What changed:**
+  - Added backend module framework in `backend/app/modules/`: `base.py` (`DetectionModule`, `ModuleContext`), `registry.py` (`ModuleRegistry` with automatic subclass discovery via `pkgutil` and thread-safe per-source configuration), plus three modules: `person_counter.py` (`person_count_threshold`), `loitering.py` (`loitering_detected`), and `zone_intrusion.py` (`zone_intrusion` with ray-casting point-in-polygon over normalized 0..1 coordinates).
+  - Added `backend/app/api/routes_modules.py` (`GET /api/modules`, `PUT /api/sources/{source_id}/modules/{module_id}`), wired `ModuleRegistry` into `SourceManager`, `PerceptionPipeline`, `render_overlay_and_encode` (drawing enabled ROI polygons in lime `#A3E635`), and `main.py` lifespan.
+  - Built the full interactive `frontend/src/pages/ModulesPage.tsx` with per-source selection, module enable/disable toggles, threshold forms, interactive click-to-draw polygon ROI stage over source snapshots, and normalized `[x, y]` JSON coordinate fallback.
+  - Added unit and API tests in `backend/tests/test_modules_e.py`.
+- **How it works:**
+  - At startup, `ModuleRegistry` auto-discovers every `DetectionModule` subclass under `app.modules` and hydrates saved rows from SQLite `source_modules`.
+  - When a `PerceptionPipeline` processes a detected frame for `source_id`, it evaluates only the modules enabled for that `source_id` and publishes emitted `CandidateEvent`s to `EventBus`, saving JPEG keyframes and pushing live alerts to `WS /ws/feed`.
+- **Why we did it this way:**
+  - Keeping active module configs in an in-memory `RLock`-guarded dictionary synced by `PUT /api/sources/{source_id}/modules/{module_id}` allows capture/perception worker threads to evaluate rules without async DB contention.
+- **What we tried or rejected, and why:**
+  - *Querying SQLite inside the perception thread per frame:* Rejected to avoid lock contention and ensure frame processing never blocks on disk I/O.
+- **How I can check that it works:**
+  - Run `pytest -v` in `backend/` and open `/modules` in the UI to toggle modules and draw a `zone_intrusion` polygon.

@@ -27,13 +27,35 @@ def render_overlay_and_encode(
     capture_fps: float,
     detection_fps: float,
     dropped_frames: int,
+    roi_polygons: list[list[list[float]]] | None = None,
 ) -> tuple[bytes, int, int]:
-    """Draw emerald (#10B981) bounding boxes, lime (#A3E635) track IDs, and HUD onto a copy.
+    """Draw emerald (#10B981) bounding boxes, lime (#A3E635) track IDs, and optional ROI polygons.
 
     Returns ``(jpeg_bytes, output_width, output_height)``.
     """
     canvas = frame_bgr.copy()
     h, w = canvas.shape[:2]
+
+    if roi_polygons:
+        for poly in roi_polygons:
+            if len(poly) < 3:
+                continue
+            pts = np.array(
+                [[int(round(pt[0] * w)), int(round(pt[1] * h))] for pt in poly],
+                dtype=np.int32,
+            ).reshape((-1, 1, 2))
+            cv2.polylines(canvas, [pts], isClosed=True, color=TRACK_ID_COLOR_BGR, thickness=2, lineType=cv2.LINE_AA)
+            rx, ry = int(pts[0][0][0]), int(pts[0][0][1])
+            cv2.putText(
+                canvas,
+                "ROI",
+                (max(4, rx + 4), max(16, ry + 16)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.45,
+                TRACK_ID_COLOR_BGR,
+                1,
+                cv2.LINE_AA,
+            )
 
     for det in detections:
         x1, y1, x2, y2 = det.bbox_xyxy

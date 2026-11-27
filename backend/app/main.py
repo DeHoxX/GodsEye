@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_events import router as events_router
 from app.api.routes_health import router as health_router
+from app.api.routes_modules import router as modules_router
 from app.api.routes_settings import apply_runtime_settings, router as settings_router
 from app.api.routes_sources import router as sources_router
 from app.api.routes_streams import router as streams_router
@@ -23,6 +24,7 @@ from app.db.models import EventRecord
 from app.db.repositories import GodsEyeRepository
 from app.events.bus import EventBus
 from app.events.engine import CandidateEvent, EventEngine
+from app.modules.registry import ModuleRegistry
 from app.perception.detector import YoloByteTracker
 from app.vlm.providers.factory import create_vlm_provider
 from app.vlm.worker import VLMWorker
@@ -65,11 +67,17 @@ async def lifespan(app: FastAPI):
 
     event_bus = EventBus()
     event_engine = EventEngine()
+    module_registry = ModuleRegistry(auto_discover=True)
+    saved_modules = await repo.list_source_modules()
+    if saved_modules:
+        module_registry.load_persisted_configs(saved_modules)
+
     detector = YoloByteTracker()
     manager = SourceManager(
         detector=detector,
         event_engine=event_engine,
         event_bus=event_bus,
+        module_registry=module_registry,
     )
     vlm_provider = create_vlm_provider()
     vlm_worker = VLMWorker(
@@ -111,7 +119,13 @@ async def lifespan(app: FastAPI):
         await repo.insert_event(record)
         await event_bus.publish("event", record.model_dump())
 
-        if record.event_type in {"entered", "left", "object_stationary"}:
+        if record.event_type in {
+            "entered",
+            "left",
+            "object_stationary",
+            "loitering_detected",
+            "zone_intrusion",
+        }:
             vlm_worker.trigger_priority_wakeup()
 
     event_bus.subscribe(_handle_bus_message)
@@ -123,6 +137,7 @@ async def lifespan(app: FastAPI):
     app.state.repo = repo
     app.state.event_bus = event_bus
     app.state.event_engine = event_engine
+    app.state.module_registry = module_registry
     app.state.detector = detector
     app.state.source_manager = manager
     app.state.vlm_worker = vlm_worker
@@ -169,3 +184,4 @@ app.include_router(streams_router)
 app.include_router(events_router)
 app.include_router(settings_router)
 app.include_router(triggers_router)
+app.include_router(modules_router)
