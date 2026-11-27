@@ -268,3 +268,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Public repository:* Rejected in favor of `--private` as requested.
 - **How I can check that it works:**
   - Run `git status`, `git remote -v`, `git log --oneline`, and `gh repo view` inside `e:\GodsEye`.
+
+### Entry 12 — Step 0B: Real Gemini VLM selection and live verification
+- **Date and time:** 2026-11-27 10:26 IST
+- **Milestone:** Step 0B — Real Gemini Test
+- **What changed:**
+  - Inspected available Gemini Flash models via `genai.Client.models.list()`, selected newest Flash-class model `gemini-3.8-flash`, and wrote `GEMINI_MODEL=gemini-3.8-flash` into `backend/.env` (gitignored).
+- **How it works:**
+  - `VLMWorker` sent the newest JPEG frames from `test.mp4` alongside YOLO detector summaries (`class_counts`, `total_tracks`) to `gemini-3.8-flash`.
+  - Descriptions saved to SQLite `descriptions`, streamed live on `WS /ws/feed`, and carried `is_ai_generated: true` with the accuracy disclaimer.
+  - Across three measured calls: latencies were `8,329 ms` (frame #43, `1 person`), `6,436 ms` (frame #45, `1 person`), and `12,232 ms` (frame #184, `2 person`), averaging `8,999.0 ms` (slowest `12,232 ms`).
+- **Why we did it this way:**
+  - Selecting the newest stable Flash-class model dynamically from the key's `models.list()` ensures compatibility with the user's account tier while keeping latency lower than Pro-tier models.
+- **What we tried or rejected, and why:**
+  - *Selecting `gemini-omni-flash-preview` or `-image`/`-lite` variants:* Rejected in favor of full non-preview `gemini-3.8-flash` for reliable text scene narration.
+- **How I can check that it works:**
+  - Check `GET /api/health` (`vlm_status: "healthy"`, `vlm_model: "gemini-3.8-flash"`) and `GET /api/descriptions` after streaming `test.mp4`.
