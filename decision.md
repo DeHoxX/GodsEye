@@ -420,3 +420,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Letting the LLM resolve time phrases or return unconstrained free-text citations:* Rejected because relative times and item IDs must be strictly verified in code against retrieved SQLite rows.
 - **How I can check that it works:**
   - Call `POST /api/chat/ask` or open `/events` in the UI and submit `"when did someone enter the room?"` vs `"did a car pass by?"`.
+
+### Entry 20 — Step 2: Milestone (g) tests, privacy audit, and dry-run trigger guarantee
+- **Date and time:** 2026-11-27 11:28 IST
+- **Milestone:** Milestone (g) — Verification, Privacy & Trigger Safety
+- **What changed:**
+  - Added `backend/tests/test_milestone_f_g.py` testing Ask-the-Video time-word parsing (`parse_time_window`), fabricated citation/timestamp rejection (`enforce_grounding`), no-evidence short-circuit without calling the LLM, clean `503` handling on provider failures, privacy guarantees, and zero-execution trigger isolation.
+- **How it works:**
+  - **Privacy Boundary:** Automated AST inspection confirms zero face-detection or face-recognition libraries are imported anywhere under `backend/app/`, SQLite stores only session-scoped integer `track_id` and COCO class names, and `/api/sources`, `/api/settings`, `/api/health`, and logs never expose RTSP passwords or API keys.
+  - **Trigger Dry-Run Guarantee:** Trigger rules are saved as dry-run placeholders only (`dry_run: true`) and nothing ever executes; real trigger actions are a later phase and are not part of this build. Codebase search (`httpx`, `requests`, `aiohttp`, `smtplib`, `socket`, `webhook`, `mqtt`, `telegram`) and mocked outbound-client tests confirm zero outbound calls occur when enabled trigger rules match live events.
+- **Why we did it this way:**
+  - Automated AST import verification plus mocked network spies enforce privacy and trigger non-execution directly in CI rather than relying on manual inspection alone.
+- **What we tried or rejected, and why:**
+  - *Allowing experimental background webhook calls on `enabled=True` trigger rules:* Rejected so users can safely test rule configuration UI before Milestone (h)+ outbound dispatch is built.
+- **How I can check that it works:**
+  - Run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` inside `backend/` and `npx tsc --noEmit && npm run build` inside `frontend/`.

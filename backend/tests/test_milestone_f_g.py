@@ -1,0 +1,430 @@
+"""Milestone (f) & (g) tests: chat grounding, retrieval, privacy boundaries, and trigger dry-run checks."""
+
+from __future__ import annotations
+
+import ast
+import asyncio
+import logging
+import smtplib
+import socket
+import sys
+from pathlib import Path
+from typing import Any
+
+import httpx
+import numpy as np
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.api.routes_chat import parse_time_window, router as chat_router
+from app.api.routes_health import router as health_router
+from app.api.routes_settings import router as settings_router
+from app.api.routes_sources import router as sources_router
+from app.api.routes_triggers import router as triggers_router
+from app.capture.base import FramePacket, SourceRuntimeConfig, TrackDetection
+from app.capture.manager import SourceManager
+from app.config import settings as app_cfg
+from app.db.database import Database
+from app.db.models import DescriptionRecord, EventRecord
+from app.db.repositories import GodsEyeRepository
+from app.events.bus import EventBus
+from app.events.engine import CandidateEvent, EventEngine
+from app.perception.detector import YoloByteTracker
+from app.vlm.base import (
+    NO_EVIDENCE_MESSAGE,
+    ChatContextItem,
+    DetectorSummary,
+    ProviderHealth,
+    VLMDescriptionResult,
+    VLMProvider,
+    VLMQueryResult,
+)
+
+
+class _GroundedMockVLM(VLMProvider):
+    provider_name = "mock_vlm"
+
+    def __init__(
+        self,
+        *,
+        healthy: bool = True,
+        raise_on_qa: bool = False,
+        return_fake_ids: bool = False,
+        only_fake_ids: bool = False,
+    ) -> None:
+        self.healthy = healthy
+        self.raise_on_qa = raise_on_qa
+        self.return_fake_ids = return_fake_ids
+        self.only_fake_ids = only_fake_ids
+        self.qa_called = False
+
+    async def describe_scene(
+        self,
+        frame_jpeg: bytes,
+        detector_summary: DetectorSummary,
+        recent_events: list[dict[str, Any]],
+    ) -> VLMDescriptionResult:
+        return VLMDescriptionResult(summary="Mock scene.", provider=self.provider_name, model="mock")
+
+    async def health_check(self) -> ProviderHealth:
+        return ProviderHealth(
+            provider=self.provider_name,
+            model="mock-qa",
+            status="healthy" if self.healthy else "unhealthy",
+            detail="OK" if self.healthy else "Mock key missing",
+        )
+
+    async def answer_query(
+        self,
+        question: str,
+        context_items: list[ChatContextItem],
+    ) -> VLMQueryResult:
+        self.qa_called = True
+        if self.raise_on_qa:
+            raise RuntimeError("Simulated provider outage")
+        first = context_items[0]
+        if self.only_fake_ids:
+            return VLMQueryResult(
+                answer="Someone entered at 2099-01-01T00:00:00Z referencing deadbeef-0000-0000-0000-000000000000.",
+                cited_ids=["deadbeef-0000-0000-0000-000000000000"],
+            )
+        if self.return_fake_ids:
+            return VLMQueryResult(
+                answer=(
+                    f"Person entered at {first.timestamp} (see deadbeef-0000-0000-0000-000000000000 "
+                    "and 2099-12-31T23:59:59Z)."
+                ),
+                cited_ids=[first.id, "deadbeef-0000-0000-0000-000000000000"],
+            )
+        return VLMQueryResult(
+            answer=f"A person entered at {first.timestamp}.",
+            cited_ids=[first.id],
+        )
+
+
+class _DummyWorker:
+    def __init__(self, provider: VLMProvider) -> None:
+        self.provider = provider
+        self.interval_sec = 2.0
+
+    async def check_health(self) -> ProviderHealth:
+        return await self.provider.health_check()
+
+
+def _seed_sample_db(db_path: Path, thumbs_dir: Path, sample_video: Path):
+    async def _prep():
+        db = Database(db_path=db_path)
+        await db.connect()
+        repo = GodsEyeRepository(db=db, thumbnails_dir=thumbs_dir)
+        cfg = SourceRuntimeConfig(
+            id="src-1",
+            name="Front Door",
+            kind="file",
+            uri=str(sample_video),
+            enabled=False,
+        )
+        await repo.upsert_source(cfg)
+        await repo.insert_event(
+            EventRecord(
+                id="11111111-1111-1111-1111-111111111111",
+                source_id="src-1",
+                module_id="core.event_engine",
+                event_type="entered",
+                label="person #1 entered scene",
+                confidence=0.91,
+                track_id=1,
+                object_class="person",
+                timestamp_utc="2026-11-27T05:00:00+00:00",
+                timestamp_ms=1_795_755_600_000,
+            )
+        )
+        await repo.insert_description(
+            DescriptionRecord(
+                id="22222222-2222-2222-2222-222222222222",
+                source_id="src-1",
+                summary="One person walks across the wooden floor in the room.",
+                provider="gemini",
+                model="gemini-3.5-flash-lite",
+                timestamp_utc="2026-11-27T05:00:02+00:00",
+                timestamp_ms=1_795_755_602_000,
+            )
+        )
+        return db, repo
+
+    return _prep()
+
+
+def test_chat_time_word_parsing() -> None:
+    now_ms = 1_795_755_600_000
+    f5, t5 = parse_time_window("who entered in the last 5 minutes?", now_ms=now_ms)
+    assert f5 == now_ms - 5 * 60_000 and t5 == now_ms
+
+    fh, th = parse_time_window("activity over the last hour", now_ms=now_ms)
+    assert fh == now_ms - 3_600_000 and th == now_ms
+
+    fs, ts = parse_time_window("past 30 seconds", now_ms=now_ms)
+    assert fs == now_ms - 30_000 and ts == now_ms
+
+    ft, tt = parse_time_window("did anyone walk in today?", now_ms=now_ms)
+    assert ft is not None and tt == now_ms and ft <= tt
+
+
+def test_chat_grounding_and_no_evidence_and_failures(tmp_path: Path, monkeypatch) -> None:
+    sample_video = Path(__file__).resolve().parents[2] / "data" / "sample_videos" / "test.mp4"
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "chat.db")
+
+    async def _run() -> None:
+        db, repo = await _seed_sample_db(tmp_path / "chat.db", tmp_path / "thumbs", sample_video)
+        try:
+            app = FastAPI()
+            app.state.repo = repo
+            app.include_router(chat_router)
+
+            # 1. Mixed real + fabricated ID/timestamp -> fabricated removed, real preserved
+            mock_mixed = _GroundedMockVLM(return_fake_ids=True)
+            app.state.vlm_worker = _DummyWorker(mock_mixed)
+            with TestClient(app) as client:
+                r1 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+                assert r1.status_code == 200
+                b1 = r1.json()
+                assert b1["is_ai_generated"] is True
+                assert "may be inaccurate" in b1["disclaimer"]
+                assert [c["id"] for c in b1["citations"]] == ["22222222-2222-2222-2222-222222222222"]
+                assert "deadbeef-0000-0000-0000-000000000000" not in b1["answer"]
+                assert "2099-12-31T23:59:59Z" not in b1["answer"]
+
+            # 2. Only fabricated citations -> rejected cleanly with no-evidence message
+            mock_bad = _GroundedMockVLM(only_fake_ids=True)
+            app.state.vlm_worker = _DummyWorker(mock_bad)
+            with TestClient(app) as client:
+                r2 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+                assert r2.status_code == 200
+                b2 = r2.json()
+                assert b2["answer"] == NO_EVIDENCE_MESSAGE
+                assert b2["citations"] == []
+
+            # 3. Query with zero matching evidence ('did a car pass by?') skips LLM entirely
+            mock_spy = _GroundedMockVLM(raise_on_qa=True)
+            app.state.vlm_worker = _DummyWorker(mock_spy)
+            with TestClient(app) as client:
+                r3 = client.post("/api/chat/ask", json={"question": "Did a car pass by?"})
+                assert r3.status_code == 200
+                b3 = r3.json()
+                assert b3["answer"] == NO_EVIDENCE_MESSAGE
+                assert b3["citations"] == []
+                assert mock_spy.qa_called is False
+
+            # 4. Provider failure when evidence matches returns clean 503
+            app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(raise_on_qa=True))
+            with TestClient(app) as client:
+                r4 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+                assert r4.status_code == 503
+
+            # 5. Unhealthy provider returns clean 503
+            app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(healthy=False))
+            with TestClient(app) as client:
+                r5 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+                assert r5.status_code == 503
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
+def test_privacy_no_secrets_leaked_and_no_face_recognition(tmp_path: Path, monkeypatch, caplog) -> None:
+    secret_gemini = "TEST_FAKE_GEMINI_SECRET_987654"
+    secret_claude = "TEST_FAKE_ANTHROPIC_SECRET_456789"
+    secret_rtsp_pw = "UltraSecretRtspPass99"
+
+    monkeypatch.setattr(app_cfg, "gemini_api_key", secret_gemini)
+    monkeypatch.setattr(app_cfg, "anthropic_api_key", secret_claude)
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "privacy.db")
+
+    # 1. Verify no face-detection / face-recognition imports anywhere in backend/app/
+    forbidden_modules = {
+        "face_recognition",
+        "deepface",
+        "insightface",
+        "mediapipe",
+        "facenet_pytorch",
+        "dlib",
+    }
+    app_root = Path(__file__).resolve().parents[1] / "app"
+    for py_file in app_root.rglob("*.py"):
+        src_text = py_file.read_text(encoding="utf-8")
+        assert "CascadeClassifier" not in src_text
+        tree = ast.parse(src_text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert alias.name.split(".")[0] not in forbidden_modules
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert node.module.split(".")[0] not in forbidden_modules
+
+    # 2. Verify API endpoints and logs never expose secrets or RTSP passwords, and DB stores only session track_id + object_class
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "privacy.db")
+        await db.connect()
+        repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+        detector = YoloByteTracker()
+        manager = SourceManager(detector=detector)
+
+        # Check events table has only track_id (INTEGER) + object_class (TEXT), no embedding/identity column
+        async with db.conn.execute("PRAGMA table_info(events)") as cur:
+            col_names = {row["name"] for row in await cur.fetchall()}
+        assert {"track_id", "object_class"}.issubset(col_names)
+        assert not (col_names & {"face_embedding", "embedding", "identity", "person_name", "face_id"})
+
+        app = FastAPI()
+        app.state.db = db
+        app.state.repo = repo
+        app.state.detector = detector
+        app.state.source_manager = manager
+        app.state.event_engine = EventEngine()
+        app.state.vlm_worker = _DummyWorker(_GroundedMockVLM())
+        app.include_router(sources_router)
+        app.include_router(settings_router)
+        app.include_router(health_router)
+
+        with caplog.at_level(logging.INFO), caplog.at_level(logging.DEBUG, logger="app"):
+            with TestClient(app) as client:
+                r_src = client.post(
+                    "/api/sources",
+                    json={
+                        "name": "Yard RTSP",
+                        "kind": "rtsp",
+                        "uri": f"rtsp://admin:{secret_rtsp_pw}@10.0.0.15:554/stream1",
+                        "enabled": False,
+                    },
+                )
+                assert r_src.status_code == 201
+                blobs = [
+                    r_src.text,
+                    client.get("/api/sources").text,
+                    client.get("/api/settings").text,
+                    client.get("/api/health").text,
+                    caplog.text,
+                ]
+                for blob in blobs:
+                    assert secret_rtsp_pw not in blob
+                    assert secret_gemini not in blob
+                    assert secret_claude not in blob
+
+        await db.close()
+
+    asyncio.run(_run())
+
+
+def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch) -> None:
+    sample_video = Path(__file__).resolve().parents[2] / "data" / "sample_videos" / "test.mp4"
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "triggers.db")
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "triggers.db")
+        await db.connect()
+        repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+        bus = EventBus()
+        engine = EventEngine(confirm_hits=1)
+
+        await repo.upsert_source(
+            SourceRuntimeConfig(
+                id="src-trig",
+                name="Gate Cam",
+                kind="file",
+                uri=str(sample_video),
+                enabled=False,
+            )
+        )
+
+        # Arm outbound spies AFTER async DB/event loop init to block all HTTP/SMTP/socket calls
+        outbound_calls: list[str] = []
+
+        async def _deny_httpx_async(self, *args, **kwargs):
+            outbound_calls.append(f"httpx.AsyncClient.request:{args}")
+            raise AssertionError("Unexpected outbound httpx.AsyncClient call")
+
+        def _deny_httpx_sync(self, *args, **kwargs):
+            outbound_calls.append(f"httpx.Client.request:{args}")
+            raise AssertionError("Unexpected outbound httpx.Client call")
+
+        def _deny_smtp(*args, **kwargs):
+            outbound_calls.append(f"smtplib.SMTP:{args}")
+            raise AssertionError("Unexpected outbound SMTP call")
+
+        def _deny_create_conn(*args, **kwargs):
+            outbound_calls.append(f"socket.create_connection:{args}")
+            raise AssertionError("Unexpected outbound socket connection")
+
+        monkeypatch.setattr(httpx.AsyncClient, "request", _deny_httpx_async)
+        monkeypatch.setattr(httpx.Client, "request", _deny_httpx_sync)
+        monkeypatch.setattr(smtplib, "SMTP", _deny_smtp)
+        monkeypatch.setattr(socket, "create_connection", _deny_create_conn)
+
+        for mod_name in ("requests", "aiohttp"):
+            if mod_name in sys.modules:
+                mod = sys.modules[mod_name]
+                if hasattr(mod, "request"):
+                    monkeypatch.setattr(mod, "request", _deny_httpx_sync)
+
+        async def _sink(kind: str, payload: dict[str, Any]) -> None:
+            if kind == "candidate_event":
+                cand: CandidateEvent = payload["candidate"]
+                await repo.insert_event(
+                    EventRecord(
+                        id=cand.id,
+                        source_id=cand.source_id,
+                        module_id=cand.module_id,
+                        event_type=cand.event_type,
+                        label=cand.label,
+                        confidence=cand.confidence,
+                        track_id=cand.track_id,
+                        object_class=cand.object_class,
+                        timestamp_utc=cand.timestamp_utc,
+                        timestamp_ms=cand.timestamp_ms,
+                    )
+                )
+
+        bus.subscribe(_sink)
+        await bus.start()
+
+        app = FastAPI()
+        app.state.repo = repo
+        app.include_router(triggers_router)
+
+        with TestClient(app) as client:
+            for action in ("webhook", "mqtt", "telegram", "push"):
+                resp = client.post(
+                    "/api/triggers",
+                    json={
+                        "name": f"Rule {action}",
+                        "source_id": "src-trig",
+                        "event_type": "entered",
+                        "min_confidence": 0.3,
+                        "action_type": action,
+                        "action_config": {"url": "https://example.invalid/hook"},
+                        "enabled": True,
+                    },
+                )
+                assert resp.status_code == 201
+                assert resp.json()["dry_run"] is True
+
+        # Emit matching event onto the EventBus while enabled trigger rules are saved in SQLite
+        frame = np.zeros((100, 100, 3), dtype=np.uint8)
+        det = [TrackDetection(track_id=1, class_id=0, class_name="person", confidence=0.95, bbox_xyxy=(10, 10, 50, 80))]
+        cands = engine.process_detections(
+            FramePacket("src-trig", 1, 1.0, 1_795_755_600_000, frame, 100, 100),
+            det,
+            now_mono=1.0,
+        )
+        for c in cands:
+            await bus.publish("candidate_event", {"candidate": c, "jpeg_bytes": None})
+        await asyncio.sleep(0.15)
+        await bus.stop()
+        await db.close()
+
+        assert outbound_calls == []
+
+    asyncio.run(_run())
