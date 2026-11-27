@@ -51,13 +51,14 @@ def save_jpeg_evidence(
     return safe_name
 
 
-def _sanitize_fts_query(raw: str) -> str:
+def _sanitize_fts_query(raw: str, operator: str = "AND") -> str:
     tokens = [
         "".join(ch for ch in part if ch.isalnum() or ch in {"_", "-"})
         for part in raw.strip().split()
     ]
     clean = [f'"{tok}"*' for tok in tokens if tok]
-    return " AND ".join(clean)
+    joiner = " OR " if operator.upper() == "OR" else " AND "
+    return joiner.join(clean)
 
 
 class GodsEyeRepository:
@@ -175,6 +176,7 @@ class GodsEyeRepository:
         from_ts_ms: int | None = None,
         to_ts_ms: int | None = None,
         q: str | None = None,
+        fts_operator: str = "AND",
         limit: int = 100,
         offset: int = 0,
     ) -> list[EventRecord]:
@@ -183,7 +185,7 @@ class GodsEyeRepository:
         join_sql = ""
 
         if q and q.strip():
-            fts_expr = _sanitize_fts_query(q)
+            fts_expr = _sanitize_fts_query(q, operator=fts_operator)
             if fts_expr:
                 join_sql = "JOIN events_fts fts ON fts.event_id = e.id"
                 clauses.append("events_fts MATCH ?")
@@ -292,6 +294,7 @@ class GodsEyeRepository:
         from_ts_ms: int | None = None,
         to_ts_ms: int | None = None,
         q: str | None = None,
+        fts_operator: str = "AND",
         limit: int = 50,
         offset: int = 0,
     ) -> list[DescriptionRecord]:
@@ -300,7 +303,7 @@ class GodsEyeRepository:
         join_sql = ""
 
         if q and q.strip():
-            fts_expr = _sanitize_fts_query(q)
+            fts_expr = _sanitize_fts_query(q, operator=fts_operator)
             if fts_expr:
                 join_sql = "JOIN descriptions_fts fts ON fts.description_id = d.id"
                 clauses.append("descriptions_fts MATCH ?")

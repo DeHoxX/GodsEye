@@ -197,3 +197,25 @@ export interface ModuleDescriptor {
   default_config: Record<string, unknown>;
   source_configs: SourceModuleState[];
 }
+
+export interface ChatCitation {
+  id: string;
+  timestamp: string;
+  type: string;
+  text: string;
+  thumbnail_url: string | null;
+}
+
+export interface ChatAskRequest {
+  question: string;
+  source_id?: string | null;
+  from_ts?: string | number | null;
+  to_ts?: string | number | null;
+}
+
+export interface ChatAskResponse {
+  answer: string;
+  citations: ChatCitation[];
+  is_ai_generated: true;
+  disclaimer: string;
+}

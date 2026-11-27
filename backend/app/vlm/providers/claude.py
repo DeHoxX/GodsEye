@@ -12,11 +12,15 @@ from anthropic import AsyncAnthropic
 from app.config import read_backend_env_values, settings
 from app.vlm.base import (
     AI_DISCLAIMER,
+    ChatContextItem,
     DetectorSummary,
     ProviderHealth,
     VLMDescriptionResult,
     VLMProvider,
+    VLMQueryResult,
+    build_qa_prompt,
     build_scene_prompt,
+    parse_qa_json_response,
     prepare_vlm_jpeg,
 )
 
@@ -112,3 +116,26 @@ class ClaudeVLMProvider(VLMProvider):
             is_ai_generated=True,
             disclaimer=AI_DISCLAIMER,
         )
+
+    async def answer_query(
+        self,
+        question: str,
+        context_items: list[ChatContextItem],
+    ) -> VLMQueryResult:
+        api_key, model = self._current_credentials()
+        if not api_key:
+            raise RuntimeError("ANTHROPIC_API_KEY is not configured")
+
+        prompt = build_qa_prompt(question, context_items)
+        client = AsyncAnthropic(api_key=api_key)
+        message = await client.messages.create(
+            model=model,
+            max_tokens=260,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        text_parts = [
+            getattr(block, "text", "")
+            for block in getattr(message, "content", [])
+            if getattr(block, "type", "") == "text"
+        ]
+        return parse_qa_json_response(" ".join(text_parts))

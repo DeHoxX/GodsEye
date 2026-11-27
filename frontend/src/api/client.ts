@@ -1,6 +1,8 @@
 import type {
   AppSettingsUpdate,
   AppSettingsView,
+  ChatAskRequest,
+  ChatAskResponse,
   DescriptionItem,
   EventItem,
   HealthInfo,
@@ -185,4 +187,11 @@ export function buildMjpegUrl(sourceId: string): string {
 
 export function buildSnapshotUrl(sourceId: string): string {
   return `/api/sources/${encodeURIComponent(sourceId)}/snapshot?t=${Date.now()}`;
+}
+
+export function askVideoChat(payload: ChatAskRequest): Promise<ChatAskResponse> {
+  return requestJson<ChatAskResponse>("/api/chat/ask", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

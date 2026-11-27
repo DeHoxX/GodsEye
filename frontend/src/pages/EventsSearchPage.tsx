@@ -1,7 +1,23 @@
 import React, { useEffect, useState } from "react";
-import { Image, Search, Sparkles } from "lucide-react";
-import { fetchDescriptions, fetchEvents } from "../api/client";
-import type { DescriptionItem, EventItem, SourceItem } from "../types/api";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Image,
+  Loader2,
+  MessageSquare,
+  Search,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { askVideoChat, fetchDescriptions, fetchEvents } from "../api/client";
+import type {
+  ChatAskResponse,
+  ChatCitation,
+  DescriptionItem,
+  EventItem,
+  HealthInfo,
+  SourceItem,
+} from "../types/api";
 import {
   AIDisclaimerBadge,
   Badge,
@@ -14,9 +30,12 @@ import {
 
 interface EventsSearchPageProps {
   sources: SourceItem[];
+  health?: HealthInfo | null;
 }
 
-export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) => {
+type ChatRangePreset = "all" | "5m" | "1h" | "today" | "custom";
+
+export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources, health }) => {
   const [tab, setTab] = useState<"events" | "descriptions">("events");
   const [q, setQ] = useState("");
   const [sourceId, setSourceId] = useState("");
@@ -31,6 +50,17 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  // Ask-the-video Chat state
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatSourceId, setChatSourceId] = useState("");
+  const [chatRange, setChatRange] = useState<ChatRangePreset>("all");
+  const [chatFromLocal, setChatFromLocal] = useState("");
+  const [chatToLocal, setChatToLocal] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+  const [chatResult, setChatResult] = useState<ChatAskResponse | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const runSearch = async () => {
     setLoading(true);
@@ -75,19 +105,299 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
     void runSearch();
   };
 
+  const resolveChatBounds = (): { from_ts?: number; to_ts?: number } => {
+    const now = Date.now();
+    if (chatRange === "5m") return { from_ts: now - 5 * 60_000, to_ts: now };
+    if (chatRange === "1h") return { from_ts: now - 3_600_000, to_ts: now };
+    if (chatRange === "today") {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      return { from_ts: start.getTime(), to_ts: now };
+    }
+    if (chatRange === "custom") {
+      const f = chatFromLocal ? new Date(chatFromLocal).getTime() : undefined;
+      const t = chatToLocal ? new Date(chatToLocal).getTime() : undefined;
+      return {
+        from_ts: f && !Number.isNaN(f) ? f : undefined,
+        to_ts: t && !Number.isNaN(t) ? t : undefined,
+      };
+    }
+    return {};
+  };
+
+  const submitChatQuestion = async (overrideQuestion?: string) => {
+    const questionText = (overrideQuestion ?? chatQuestion).trim();
+    if (!questionText) return;
+    if (overrideQuestion) setChatQuestion(overrideQuestion);
+
+    setChatLoading(true);
+    setChatError(null);
+    try {
+      const bounds = resolveChatBounds();
+      const resp = await askVideoChat({
+        question: questionText,
+        source_id: chatSourceId || null,
+        ...bounds,
+      });
+      setChatResult(resp);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Failed to query Ask-the-Video AI");
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const handleChatFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitChatQuestion();
+  };
+
+  const handleJumpToCitation = async (cit: ChatCitation) => {
+    const targetTab = cit.type === "scene_description" ? "descriptions" : "events";
+    setTab(targetTab);
+
+    const existsInTab =
+      targetTab === "descriptions"
+        ? descriptions.some((d) => d.id === cit.id)
+        : events.some((e) => e.id === cit.id);
+
+    if (!existsInTab) {
+      setQ("");
+      setSourceId("");
+      setEventType("");
+      setModuleId("");
+      setMinConfidence("");
+      setFromLocal("");
+      setToLocal("");
+      try {
+        const [evRows, descRows] = await Promise.all([
+          fetchEvents({ limit: 200 }),
+          fetchDescriptions({ limit: 100 }),
+        ]);
+        setEvents(evRows);
+        setDescriptions(descRows);
+      } catch {
+        // Ignore refresh error; fallback below still scrolls if present
+      }
+    }
+
+    setHighlightedId(cit.id);
+    window.setTimeout(() => {
+      const el = document.getElementById(`history-item-${cit.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 90);
+    window.setTimeout(() => {
+      setHighlightedId((prev) => (prev === cit.id ? null : prev));
+    }, 2800);
+  };
+
   const sourceNameMap = Object.fromEntries(sources.map((s) => [s.id, s.name]));
+  const providerUnhealthy = health?.vlm_status === "unhealthy";
 
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--border-subtle)] pb-5">
-        <SectionEyebrow>SQLite WAL + FTS5 Full-Text Index</SectionEyebrow>
+        <SectionEyebrow>SQLite WAL + FTS5 · Grounded Video Q&amp;A</SectionEyebrow>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
           Events &amp; Search
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Filter detected object lifecycle events, module alerts, and AI scene descriptions with JPEG keyframe evidence.
+          Ask natural-language questions over recorded history with verified citations, or filter object events and keyframes directly.
         </p>
       </div>
+
+      {/* Ask the Video Chat Panel */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="size-4 text-[var(--accent-lime)]" />
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+              Ask the Video
+            </h2>
+            <Badge tone="surface">
+              {health?.vlm_provider ?? "gemini"} / {health?.vlm_model || "auto"}
+            </Badge>
+          </div>
+          <AIDisclaimerBadge />
+        </div>
+
+        {providerUnhealthy && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--accent-lime)]/60 bg-[var(--bg-panel)] px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)]">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--accent-lime)]" />
+            <span>
+              Active VLM provider is unhealthy ({health?.vlm_detail || "configure API key in backend/.env"}). Queries with zero matching evidence will still respond safely without calling the model.
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleChatFormSubmit} className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-[240px] flex-1">
+              <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--accent-lime)]" />
+              <input
+                type="text"
+                value={chatQuestion}
+                onChange={(e) => setChatQuestion(e.target.value)}
+                placeholder='Ask anything (e.g. "when did someone enter the room?" or "last 5 minutes")...'
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+              />
+            </div>
+
+            <select
+              aria-label="Chat source filter"
+              value={chatSourceId}
+              onChange={(e) => setChatSourceId(e.target.value)}
+              className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+            >
+              <option value="">All Sources</option>
+              {sources.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Chat time range"
+              value={chatRange}
+              onChange={(e) => setChatRange(e.target.value as ChatRangePreset)}
+              className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+            >
+              <option value="all">All Recorded Time</option>
+              <option value="5m">Last 5 minutes</option>
+              <option value="1h">Last 1 hour</option>
+              <option value="today">Today</option>
+              <option value="custom">Custom Window</option>
+            </select>
+
+            <Button type="submit" disabled={chatLoading || !chatQuestion.trim()}>
+              {chatLoading ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" /> Asking...
+                </>
+              ) : (
+                <>
+                  <Send className="size-3.5" /> Ask AI
+                </>
+              )}
+            </Button>
+          </div>
+
+          {chatRange === "custom" && (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="datetime-local"
+                value={chatFromLocal}
+                onChange={(e) => setChatFromLocal(e.target.value)}
+                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              />
+              <input
+                type="datetime-local"
+                value={chatToLocal}
+                onChange={(e) => setChatToLocal(e.target.value)}
+                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              />
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+              Quick Prompts:
+            </span>
+            {[
+              "When did someone enter the room?",
+              "How many people were counted today?",
+              "Did a car pass by?",
+            ].map((sampleQ) => (
+              <button
+                key={sampleQ}
+                type="button"
+                onClick={() => void submitChatQuestion(sampleQ)}
+                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {sampleQ}
+              </button>
+            ))}
+          </div>
+        </form>
+
+        {chatError && <ErrorBanner message={chatError} onDismiss={() => setChatError(null)} />}
+
+        {chatLoading ? (
+          <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4">
+            <div className="flex items-center gap-2 font-mono text-xs text-[var(--accent-lime)]">
+              <Loader2 className="size-4 animate-spin" />
+              Searching FTS5 logs and grounding answer against retrieved events...
+            </div>
+            <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--bg-elevated)]" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--bg-elevated)]" />
+          </div>
+        ) : chatResult ? (
+          <div className="space-y-3 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--bg-panel)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+                Grounded Response
+              </span>
+              <AIDisclaimerBadge text={chatResult.disclaimer} />
+            </div>
+            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+              {chatResult.answer}
+            </p>
+
+            {chatResult.citations.length > 0 ? (
+              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                <div className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+                  Verified Citations ({chatResult.citations.length}) — click to inspect in timeline
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {chatResult.citations.map((cit) => (
+                    <button
+                      key={cit.id}
+                      type="button"
+                      onClick={() => void handleJumpToCitation(cit)}
+                      className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-left transition-colors hover:border-[var(--accent-lime)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                    >
+                      {cit.thumbnail_url ? (
+                        <img
+                          src={cit.thumbnail_url}
+                          alt={cit.text}
+                          className="h-14 w-20 shrink-0 rounded border border-[var(--border-subtle)] object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono text-[10px] text-[var(--text-secondary)]">
+                          No img
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <Badge tone="lime">{cit.type}</Badge>
+                          <ArrowUpRight className="size-3.5 shrink-0 text-[var(--accent-lime)]" />
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs font-medium text-[var(--text-primary)]">
+                          {cit.text}
+                        </p>
+                        <div className="mt-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">
+                          {new Date(cit.timestamp).toLocaleString()} · {cit.id.slice(0, 8)}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+                Citations: 0 (no matching evidence cited).
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-5 text-center font-mono text-xs text-[var(--text-secondary)]">
+            Ask a natural-language question above to query recorded detections and AI scene logs with verified ID citations.
+          </div>
+        )}
+      </Card>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
@@ -203,7 +513,17 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {events.map((ev) => (
-              <Card key={ev.id} interactive className="flex flex-col justify-between p-4">
+              <Card
+                id={`history-item-${ev.id}`}
+                key={ev.id}
+                interactive
+                className={[
+                  "flex flex-col justify-between p-4",
+                  highlightedId === ev.id
+                    ? "ring-2 ring-[var(--accent-lime)] bg-[var(--bg-elevated)]"
+                    : "",
+                ].join(" ")}
+              >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
@@ -256,7 +576,16 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
       ) : (
         <div className="space-y-3">
           {descriptions.map((desc) => (
-            <Card key={desc.id} className="p-4">
+            <Card
+              id={`history-item-${desc.id}`}
+              key={desc.id}
+              className={[
+                "p-4",
+                highlightedId === desc.id
+                  ? "ring-2 ring-[var(--accent-lime)] bg-[var(--bg-elevated)]"
+                  : "",
+              ].join(" ")}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge tone="emerald">

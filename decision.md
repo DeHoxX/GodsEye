@@ -400,3 +400,23 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Passing `thinking_budget=0` instead of `thinking_level=MINIMAL`:* Rejected because Gemini 3.5 Flash-Lite raises `400 INVALID_ARGUMENT` on `thinking_budget=0` while natively supporting `ThinkingLevel.MINIMAL`.
 - **How I can check that it works:**
   - Check `backend/.env` (`GEMINI_MODEL=gemini-3.5-flash-lite`), open `Live Monitor` while streaming `test.mp4` to observe `... s ago` and `... ms` badges update live, and run `pytest -v`.
+
+### Entry 19 — Step 1: Milestone (f) Ask-the-Video backend grounding and frontend chat panel
+- **Date and time:** 2026-11-27 11:25 IST
+- **Milestone:** Milestone (f) — Ask the Video
+- **What changed:**
+  - Extended `VLMProvider` (`backend/app/vlm/base.py`) and all three adapters (`gemini.py`, `claude.py`, `qwen_local.py`) with `answer_query(question, context_items)` and strict JSON `{answer, cited_ids}` output contracts (`ChatContextItem`, `ChatCitation`, `ChatAskRequest`, `ChatAskResponse`, `VLMQueryResult`).
+  - Added `fts_operator` (`AND` / `OR`) support to `GodsEyeRepository.query_events()` and `query_descriptions()` in `backend/app/db/repositories.py`.
+  - Created `backend/app/api/routes_chat.py` (`POST /api/chat/ask`) and registered it in `backend/app/main.py`.
+  - Updated `frontend/src/types/api.ts`, `frontend/src/api/client.ts`, `frontend/src/App.tsx`, and `frontend/src/pages/EventsSearchPage.tsx` with the Arch-Nemesis-inspired green "Ask the Video" chat panel.
+- **How it works:**
+  - `parse_time_window()` deterministically parses relative time phrases (`last N minutes`, `last hour`, `today`, `yesterday`, `last N seconds`) into millisecond bounds before querying SQLite.
+  - Retrieval runs SQLite FTS5 `OR` keyword searches across `events_fts` and `descriptions_fts` plus `count_changed` and the 20 most recent events within the time/source window. If zero items exist or specific queried subjects have zero FTS5/text matches, the endpoint returns `"No matching evidence found in the recorded events"` with `citations: []` without calling the LLM.
+  - `enforce_grounding()` strips or rejects any cited ID or timestamp that is not present verbatim in the retrieved items and always attaches `is_ai_generated: true` plus the disclaimer.
+  - In `EventsSearchPage.tsx`, users can pick a source and time range, view loading/empty/error/provider-unhealthy states, and click any returned citation card with thumbnail to jump directly to and highlight that row in the timeline.
+- **Why we did it this way:**
+  - Deterministic time-phrase parsing and post-generation ID/timestamp verification prevent invented citations or hallucinated timestamps.
+- **What we tried or rejected, and why:**
+  - *Letting the LLM resolve time phrases or return unconstrained free-text citations:* Rejected because relative times and item IDs must be strictly verified in code against retrieved SQLite rows.
+- **How I can check that it works:**
+  - Call `POST /api/chat/ask` or open `/events` in the UI and submit `"when did someone enter the room?"` vs `"did a car pass by?"`.

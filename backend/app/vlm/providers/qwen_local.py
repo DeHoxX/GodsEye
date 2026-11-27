@@ -12,11 +12,15 @@ import httpx
 from app.config import read_backend_env_values, settings
 from app.vlm.base import (
     AI_DISCLAIMER,
+    ChatContextItem,
     DetectorSummary,
     ProviderHealth,
     VLMDescriptionResult,
     VLMProvider,
+    VLMQueryResult,
+    build_qa_prompt,
     build_scene_prompt,
+    parse_qa_json_response,
     prepare_vlm_jpeg,
 )
 
@@ -119,3 +123,27 @@ class QwenLocalVLMProvider(VLMProvider):
             is_ai_generated=True,
             disclaimer=AI_DISCLAIMER,
         )
+
+    async def answer_query(
+        self,
+        question: str,
+        context_items: list[ChatContextItem],
+    ) -> VLMQueryResult:
+        base_url, model = self._current_config()
+        prompt = build_qa_prompt(question, context_items)
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": 260,
+        }
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(f"{base_url}/chat/completions", json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+        raw_text = (
+            data.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+            .strip()
+        )
+        return parse_qa_json_response(raw_text)

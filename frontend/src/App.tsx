@@ -103,7 +103,7 @@ export function App() {
         />
       )}
       {route === "/modules" && <ModulesPage sources={sources} />}
-      {route === "/events" && <EventsSearchPage sources={sources} />}
+      {route === "/events" && <EventsSearchPage sources={sources} health={health} />}
       {route === "/triggers" && <TriggersPage sources={sources} />}
       {route === "/settings" && <SettingsPage />}
     </AppShell>

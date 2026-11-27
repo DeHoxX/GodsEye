@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from abc import ABC, abstractmethod
 from typing import Any, Literal
 
@@ -10,6 +12,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 AI_DISCLAIMER = "AI-generated description; may be inaccurate."
+NO_EVIDENCE_MESSAGE = "No matching evidence found in the recorded events"
 
 
 def prepare_vlm_jpeg(
@@ -63,6 +66,53 @@ class VLMDescriptionResult(BaseModel):
     disclaimer: str = AI_DISCLAIMER
 
 
+class ChatContextItem(BaseModel):
+    """Normalized event or scene description row sent to the VLM for grounded Q&A."""
+
+    id: str
+    timestamp: str
+    timestamp_ms: int
+    type: str
+    text: str
+    source: str
+    thumbnail_url: str | None = None
+
+
+class ChatCitation(BaseModel):
+    """Verified evidence citation returned to the frontend."""
+
+    id: str
+    timestamp: str
+    type: str
+    text: str
+    thumbnail_url: str | None = None
+
+
+class ChatAskRequest(BaseModel):
+    """Request body for POST /api/chat/ask."""
+
+    question: str = Field(min_length=1, max_length=500)
+    source_id: str | None = None
+    from_ts: str | int | None = None
+    to_ts: str | int | None = None
+
+
+class ChatAskResponse(BaseModel):
+    """Grounded chat response with verified citations and mandatory AI disclaimer."""
+
+    answer: str
+    citations: list[ChatCitation] = Field(default_factory=list)
+    is_ai_generated: Literal[True] = True
+    disclaimer: str = AI_DISCLAIMER
+
+
+class VLMQueryResult(BaseModel):
+    """Structured Q&A answer + raw cited item IDs returned by a VLMProvider."""
+
+    answer: str
+    cited_ids: list[str] = Field(default_factory=list)
+
+
 class ProviderHealth(BaseModel):
     """Non-secret readiness status reported on /api/health."""
 
@@ -85,6 +135,14 @@ class VLMProvider(ABC):
         recent_events: list[dict[str, Any]],
     ) -> VLMDescriptionResult:
         """Describe the current scene grounded in the newest JPEG and detector context."""
+
+    @abstractmethod
+    async def answer_query(
+        self,
+        question: str,
+        context_items: list[ChatContextItem],
+    ) -> VLMQueryResult:
+        """Answer a natural-language video history question citing retrieved item IDs."""
 
     @abstractmethod
     async def health_check(self) -> ProviderHealth:
@@ -111,3 +169,49 @@ def build_scene_prompt(
         "plain sentences. Never guess identity, age, gender, or motives; state if unclear.\n"
         f"Detections (#{detector_summary.frame_id}): {counts}. Recent: {events_block}."
     )
+
+
+def build_qa_prompt(question: str, context_items: list[ChatContextItem]) -> str:
+    """Build a strict grounded Q&A prompt instructing the model to cite exact item IDs."""
+    records = [
+        {
+            "id": item.id,
+            "timestamp": item.timestamp,
+            "type": item.type,
+            "text": item.text,
+            "source": item.source,
+        }
+        for item in context_items
+    ]
+    records_json = json.dumps(records, separators=(",", ":"))
+    return (
+        "You answer questions about recorded security camera events using ONLY the retrieved JSON items below.\n"
+        "Strict rules:\n"
+        "1. Only state facts supported by the retrieved items; never invent events, timestamps, or IDs.\n"
+        "2. Respond as valid JSON with keys \"answer\" (concise 1-3 sentence plain-English answer mentioning timestamps) "
+        "and \"cited_ids\" (array of exact item \"id\" strings from the retrieved list).\n"
+        "3. If the items do not answer the question, reply with "
+        f"\"answer\": \"{NO_EVIDENCE_MESSAGE}\" and \"cited_ids\": [].\n\n"
+        f"Question: {question}\n"
+        f"Retrieved items: {records_json}"
+    )
+
+
+def parse_qa_json_response(raw_text: str) -> VLMQueryResult:
+    """Extract JSON answer + cited_ids from LLM text, falling back safely if unformatted."""
+    cleaned = (raw_text or "").strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            answer = str(parsed.get("answer") or "").strip() or NO_EVIDENCE_MESSAGE
+            raw_ids = parsed.get("cited_ids") or []
+            cited_ids = [str(cid).strip() for cid in raw_ids if str(cid).strip()]
+            return VLMQueryResult(answer=answer, cited_ids=cited_ids)
+    except Exception:
+        pass
+
+    return VLMQueryResult(answer=cleaned or NO_EVIDENCE_MESSAGE, cited_ids=[])

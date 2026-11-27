@@ -13,11 +13,15 @@ from google.genai import types
 from app.config import read_backend_env_values, settings
 from app.vlm.base import (
     AI_DISCLAIMER,
+    ChatContextItem,
     DetectorSummary,
     ProviderHealth,
     VLMDescriptionResult,
     VLMProvider,
+    VLMQueryResult,
+    build_qa_prompt,
     build_scene_prompt,
+    parse_qa_json_response,
     prepare_vlm_jpeg,
 )
 
@@ -131,3 +135,43 @@ class GeminiVLMProvider(VLMProvider):
             is_ai_generated=True,
             disclaimer=AI_DISCLAIMER,
         )
+
+    async def answer_query(
+        self,
+        question: str,
+        context_items: list[ChatContextItem],
+    ) -> VLMQueryResult:
+        api_key, model = self._current_credentials()
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured")
+
+        prompt = build_qa_prompt(question, context_items)
+        client = self._get_client(api_key)
+        cfg = types.GenerateContentConfig(
+            max_output_tokens=260,
+            temperature=0.1,
+            response_mime_type="application/json",
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
+        )
+        try:
+            response = await client.aio.models.generate_content(
+                model=model,
+                contents=prompt,
+                config=cfg,
+            )
+        except genai_errors.ClientError as exc:
+            if "Thinking level" in str(exc) or "thinking" in str(exc).lower():
+                fallback_cfg = types.GenerateContentConfig(
+                    max_output_tokens=260,
+                    temperature=0.1,
+                    response_mime_type="application/json",
+                )
+                response = await client.aio.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=fallback_cfg,
+                )
+            else:
+                raise
+
+        return parse_qa_json_response(getattr(response, "text", None) or "")

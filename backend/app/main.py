@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes_chat import router as chat_router
 from app.api.routes_events import router as events_router
 from app.api.routes_health import router as health_router
 from app.api.routes_modules import router as modules_router
@@ -185,3 +186,4 @@ app.include_router(events_router)
 app.include_router(settings_router)
 app.include_router(triggers_router)
 app.include_router(modules_router)
+app.include_router(chat_router)
