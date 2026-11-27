@@ -304,3 +304,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Lowering global `yolo_conf` below `0.35`:* Rejected because it increases background class noise (`dog`, `chair`).
 - **How I can check that it works:**
   - Run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` inside `backend/` (`8 passed`) and stream `test.mp4` for 30s to inspect `GET /api/events`.
+
+### Entry 14 — Step 1: Arch-Nemesis visual design extraction and GodsEyE green design tokens
+- **Date and time:** 2026-11-27 10:46 IST
+- **Milestone:** Step 1 — Reference Design & Token System
+- **What changed:**
+  - Inspected `reference/arch-nemesis` (`apps/web/src/app/globals.css`, `layout.tsx`, `components/shell/AppShell.tsx`, `Sidebar.tsx`, `ui/BrandMark.tsx`, `ui/card.tsx`, `ui/button.tsx`, `ui/badge.tsx`, `ui/ThemeToggle.tsx`, `studio/StudioBackground.tsx`, and primary pages) and captured local desktop & mobile screenshots into `reference/screenshots/`.
+  - Installed `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono`, `@fontsource/anton`, and `lucide-react` in `frontend/`.
+  - Created `frontend/src/styles/tokens.css` and wired fonts + tokens in `frontend/src/index.css` and `frontend/index.html`.
+- **Arch-Nemesis Design Inventory Extracted:**
+  - **Shell & Sidebar Geometry:** Desktop collapsible/resizable left sidebar (`256px` default, `240px–420px` drag bounds, `w-2 cursor-col-resize` handle), mobile drawer (`w-72 max-w-[85vw]`), floating top-left collapse/expand icon button (`size-8 rounded-lg`) and top-right utility pill (`top-3 right-3`).
+  - **Typography:** `Plus Jakarta Sans` (`400, 500, 600, 700`) for headings/body, `JetBrains Mono` (`400, 500, 600`) for navigation items (`text-xs font-mono h-8`), uppercase eyebrow pills (`text-[10px]–[11px] uppercase tracking-wider`), metrics/timestamps, and `Anton` for hero display titles.
+  - **Cards, Controls & Grids:** `rounded-xl` (`14px`) cards with `1px` crisp borders and subtle border-brightness hover transitions; `h-8 rounded-lg` buttons with `translate-y-px` active press feedback; `h-5 rounded-full` mono status badges; `25px` radial dot grid (`.studio-grid-bg`), `32px` subtle square grid (`.page-grid-bg`), dashed empty states, and `260ms cubic-bezier(0.16, 1, 0.3, 1)` `studioFadeUp` animation.
+  - **GodsEyE Green Palette Mapping:** Strictly replaces all black/charcoal/orange reference colors with deep forest-green surfaces (`--bg-canvas: #04120C`, `--bg-panel: #0A2418`, `--bg-surface: #0F3320`, `--bg-elevated: #14472C`), emerald/lime accents (`--accent-primary: #10B981`, `--accent-bright: #22C55E`, `--accent-lime: #A3E635`), and WCAG AA text pairs (`--text-primary: #ECFDF5`, `--text-secondary: #86EFAC`, `--text-on-accent: #04120C`).
+- **Why we did it this way:**
+  - Self-hosting Fontsource weights guarantees reliable typography offline and matches Arch-Nemesis's exact type stack, while keeping CSS variables isolated in `tokens.css` enforces visual consistency without duplicating Arch-Nemesis source files or introducing non-green colors.
+- **What we tried or rejected, and why:**
+  - *Copying Arch-Nemesis's Next.js dark/light zinc + orange CSS variables:* Rejected because the approved frontend is Vite + React + Tailwind v4 with a single cohesive dark green theme.
+- **How I can check that it works:**
+  - Run `npm run build` in `e:\GodsEye\frontend` and inspect `e:\GodsEye\frontend\src\styles\tokens.css`.
