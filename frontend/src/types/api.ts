@@ -1,4 +1,4 @@
-/** TypeScript API and WebSocket payload contracts (Milestone A). */
+/** TypeScript API and WebSocket payload contracts for GodsEyE. */
 
 export type SourceKind = "webcam" | "rtsp" | "file";
 
@@ -21,6 +21,10 @@ export interface HealthInfo {
   torch_version: string;
   active_sources: number;
   total_sources: number;
+  vlm_status?: string;
+  vlm_provider?: string;
+  vlm_model?: string;
+  vlm_detail?: string;
   extra: {
     sample_test_video_exists?: boolean;
     sample_test_video_path?: string;
@@ -77,4 +81,119 @@ export interface StreamFrameHeader {
   width: number;
   height: number;
   detections: StreamDetection[];
+}
+
+export interface EventItem {
+  id: string;
+  source_id: string;
+  module_id: string;
+  event_type: string;
+  label: string;
+  confidence: number;
+  track_id: number | null;
+  object_class: string | null;
+  metadata: Record<string, unknown>;
+  evidence_path: string | null;
+  evidence_url: string | null;
+  evidence_kind: "frame" | "clip" | "none";
+  is_ai_generated: boolean;
+  timestamp_utc: string;
+  timestamp_ms: number;
+}
+
+export interface DescriptionItem {
+  id: string;
+  source_id: string;
+  summary: string;
+  provider: string;
+  model: string;
+  confidence: number | null;
+  detector_context: Record<string, unknown>;
+  thumbnail_path: string | null;
+  thumbnail_url: string | null;
+  is_ai_generated: true;
+  disclaimer: string;
+  latency_ms: number;
+  timestamp_utc: string;
+  timestamp_ms: number;
+}
+
+export interface FeedEnvelope {
+  kind: "event" | "description" | "source_status";
+  payload: Record<string, unknown>;
+}
+
+export interface AppSettingsView {
+  vlm_provider: "gemini" | "claude" | "qwen_local";
+  vlm_interval_sec: number;
+  gemini_model: string;
+  gemini_api_key_configured: boolean;
+  anthropic_model: string;
+  anthropic_api_key_configured: boolean;
+  qwen_base_url: string;
+  qwen_model: string;
+  stationary_seconds: number;
+  yolo_conf: number;
+  default_frame_skip: number;
+  retention_days: number;
+  max_storage_mb: number;
+  storage_bytes: number;
+}
+
+export type AppSettingsUpdate = Partial<
+  Pick<
+    AppSettingsView,
+    | "vlm_provider"
+    | "vlm_interval_sec"
+    | "qwen_base_url"
+    | "qwen_model"
+    | "stationary_seconds"
+    | "yolo_conf"
+    | "default_frame_skip"
+    | "retention_days"
+    | "max_storage_mb"
+  >
+>;
+
+export type TriggerActionType = "log_only" | "webhook" | "mqtt" | "telegram" | "push";
+
+export interface TriggerRuleItem {
+  id: string;
+  name: string;
+  source_id: string | null;
+  event_type: string;
+  min_confidence: number;
+  action_type: TriggerActionType;
+  action_config: Record<string, unknown>;
+  enabled: boolean;
+  dry_run: true;
+  created_at: string;
+}
+
+export interface TriggerRuleCreate {
+  name: string;
+  source_id?: string | null;
+  event_type: string;
+  min_confidence: number;
+  action_type: TriggerActionType;
+  action_config?: Record<string, unknown>;
+  enabled?: boolean;
+}
+
+export interface SourceModuleState {
+  source_id: string;
+  module_id: string;
+  enabled: boolean;
+  config: Record<string, unknown>;
+  updated_at: string;
+}
+
+export interface ModuleDescriptor {
+  module_id: string;
+  name: string;
+  description: string;
+  event_types: string[];
+  config_schema: Record<string, unknown>;
+  default_config: Record<string, unknown>;
+  source_configs: SourceModuleState[];
 }

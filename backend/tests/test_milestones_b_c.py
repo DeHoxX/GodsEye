@@ -202,3 +202,74 @@ class SlowMockVLM(VLMProvider):
             status="healthy",
             detail="Mock ready",
         )
+
+
+def test_green_overlay_palette_constants() -> None:
+    from app.perception.overlay import BOX_COLOR_BGR, TRACK_ID_COLOR_BGR
+
+    # #10B981 -> BGR (129, 185, 16); #A3E635 -> BGR (53, 230, 163)
+    assert BOX_COLOR_BGR == (129, 185, 16)
+    assert TRACK_ID_COLOR_BGR == (53, 230, 163)
+
+
+def test_settings_and_triggers_endpoints(tmp_path: Path, monkeypatch) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.routes_settings import router as settings_router
+    from app.api.routes_triggers import router as triggers_router
+    from app.config import settings as app_cfg
+    from app.db.database import Database
+    from app.db.repositories import GodsEyeRepository
+
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "test_settings.db")
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "test_settings.db")
+        await db.connect()
+        repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+        app = FastAPI()
+        app.state.repo = repo
+        app.state.event_engine = EventEngine()
+        app.state.vlm_worker = None
+        app.include_router(settings_router)
+        app.include_router(triggers_router)
+
+        with TestClient(app) as client:
+            r_get = client.get("/api/settings")
+            assert r_get.status_code == 200
+            body = r_get.json()
+            assert "gemini_api_key_configured" in body
+            assert "gemini_api_key" not in body
+
+            r_patch = client.patch("/api/settings", json={"retention_days": 14, "yolo_conf": 0.45})
+            assert r_patch.status_code == 200
+            assert r_patch.json()["retention_days"] == 14
+            assert r_patch.json()["yolo_conf"] == 0.45
+
+            r_trig_create = client.post(
+                "/api/triggers",
+                json={
+                    "name": "Lobby Entry Draft",
+                    "event_type": "entered",
+                    "min_confidence": 0.6,
+                    "action_type": "log_only",
+                    "enabled": False,
+                },
+            )
+            assert r_trig_create.status_code == 201
+            trig = r_trig_create.json()
+            assert trig["dry_run"] is True
+
+            r_trig_list = client.get("/api/triggers")
+            assert r_trig_list.status_code == 200
+            assert len(r_trig_list.json()) == 1
+
+            r_trig_del = client.delete(f"/api/triggers/{trig['id']}")
+            assert r_trig_del.status_code == 204
+            assert client.get("/api/triggers").json() == []
+
+        await db.close()
+
+    asyncio.run(_run())

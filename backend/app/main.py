@@ -12,8 +12,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_events import router as events_router
 from app.api.routes_health import router as health_router
+from app.api.routes_settings import apply_runtime_settings, router as settings_router
 from app.api.routes_sources import router as sources_router
 from app.api.routes_streams import router as streams_router
+from app.api.routes_triggers import router as triggers_router
 from app.capture.manager import SourceManager
 from app.config import settings
 from app.db.database import Database
@@ -54,6 +56,12 @@ async def lifespan(app: FastAPI):
     db = Database()
     await db.connect()
     repo = GodsEyeRepository(db=db, thumbnails_dir=settings.thumbnails_dir)
+    saved_overrides = await repo.get_settings_overrides()
+    if saved_overrides:
+        class _BootState:
+            event_engine = None
+            vlm_worker = None
+        apply_runtime_settings(_BootState(), saved_overrides)
 
     event_bus = EventBus()
     event_engine = EventEngine()
@@ -159,3 +167,5 @@ app.include_router(health_router)
 app.include_router(sources_router)
 app.include_router(streams_router)
 app.include_router(events_router)
+app.include_router(settings_router)
+app.include_router(triggers_router)

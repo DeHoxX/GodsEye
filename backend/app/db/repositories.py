@@ -15,7 +15,13 @@ import numpy as np
 from app.capture.base import SourceRuntimeConfig
 from app.config import settings
 from app.db.database import Database
-from app.db.models import DescriptionRecord, EventRecord
+from app.db.models import (
+    DescriptionRecord,
+    EventRecord,
+    SourceModuleState,
+    TriggerRuleCreate,
+    TriggerRuleRecord,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -446,3 +452,147 @@ class GodsEyeRepository:
             "deleted_descriptions": deleted_descriptions,
             "deleted_files": deleted_files,
         }
+
+    def get_storage_bytes(self) -> int:
+        return self._compute_storage_bytes()
+
+    async def get_settings_overrides(self) -> dict[str, Any]:
+        async with self.db.conn.execute("SELECT key, value_json FROM app_settings") as cur:
+            rows = await cur.fetchall()
+        out: dict[str, Any] = {}
+        for row in rows:
+            try:
+                out[row["key"]] = json.loads(row["value_json"])
+            except Exception:
+                continue
+        return out
+
+    async def upsert_settings_overrides(self, updates: dict[str, Any]) -> dict[str, Any]:
+        now = datetime.now(timezone.utc).isoformat()
+        for key, value in updates.items():
+            await self.db.conn.execute(
+                """
+                INSERT INTO app_settings (key, value_json, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value_json = excluded.value_json,
+                    updated_at = excluded.updated_at
+                """,
+                (key, json.dumps(value), now),
+            )
+        await self.db.conn.commit()
+        return await self.get_settings_overrides()
+
+    async def list_triggers(self) -> list[TriggerRuleRecord]:
+        async with self.db.conn.execute(
+            "SELECT * FROM trigger_rules ORDER BY created_at DESC"
+        ) as cur:
+            rows = await cur.fetchall()
+        return [
+            TriggerRuleRecord(
+                id=row["id"],
+                name=row["name"],
+                source_id=row["source_id"],
+                event_type=row["event_type"],
+                min_confidence=float(row["min_confidence"]),
+                action_type=row["action_type"],
+                action_config=json.loads(row["action_config_json"] or "{}"),
+                enabled=bool(row["enabled"]),
+                dry_run=True,
+                created_at=row["created_at"],
+            )
+            for row in rows
+        ]
+
+    async def create_trigger(self, trigger_id: str, payload: TriggerRuleCreate) -> TriggerRuleRecord:
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.conn.execute(
+            """
+            INSERT INTO trigger_rules (
+                id, name, source_id, event_type, min_confidence,
+                action_type, action_config_json, enabled, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                trigger_id,
+                payload.name,
+                payload.source_id,
+                payload.event_type,
+                float(payload.min_confidence),
+                payload.action_type,
+                json.dumps(payload.action_config),
+                1 if payload.enabled else 0,
+                now,
+            ),
+        )
+        await self.db.conn.commit()
+        return TriggerRuleRecord(
+            id=trigger_id,
+            name=payload.name,
+            source_id=payload.source_id,
+            event_type=payload.event_type,
+            min_confidence=float(payload.min_confidence),
+            action_type=payload.action_type,
+            action_config=payload.action_config,
+            enabled=payload.enabled,
+            dry_run=True,
+            created_at=now,
+        )
+
+    async def delete_trigger(self, trigger_id: str) -> bool:
+        cur = await self.db.conn.execute("DELETE FROM trigger_rules WHERE id = ?", (trigger_id,))
+        await self.db.conn.commit()
+        return cur.rowcount > 0
+
+    async def list_source_modules(
+        self,
+        *,
+        source_id: str | None = None,
+    ) -> list[SourceModuleState]:
+        if source_id:
+            sql = "SELECT * FROM source_modules WHERE source_id = ? ORDER BY module_id"
+            params: tuple[Any, ...] = (source_id,)
+        else:
+            sql = "SELECT * FROM source_modules ORDER BY source_id, module_id"
+            params = ()
+        async with self.db.conn.execute(sql, params) as cur:
+            rows = await cur.fetchall()
+        return [
+            SourceModuleState(
+                source_id=row["source_id"],
+                module_id=row["module_id"],
+                enabled=bool(row["enabled"]),
+                config=json.loads(row["config_json"] or "{}"),
+                updated_at=row["updated_at"],
+            )
+            for row in rows
+        ]
+
+    async def upsert_source_module(
+        self,
+        *,
+        source_id: str,
+        module_id: str,
+        enabled: bool,
+        config: dict[str, Any],
+    ) -> SourceModuleState:
+        now = datetime.now(timezone.utc).isoformat()
+        await self.db.conn.execute(
+            """
+            INSERT INTO source_modules (source_id, module_id, enabled, config_json, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(source_id, module_id) DO UPDATE SET
+                enabled = excluded.enabled,
+                config_json = excluded.config_json,
+                updated_at = excluded.updated_at
+            """,
+            (source_id, module_id, 1 if enabled else 0, json.dumps(config), now),
+        )
+        await self.db.conn.commit()
+        return SourceModuleState(
+            source_id=source_id,
+            module_id=module_id,
+            enabled=enabled,
+            config=config,
+            updated_at=now,
+        )

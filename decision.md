@@ -323,3 +323,21 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Copying Arch-Nemesis's Next.js dark/light zinc + orange CSS variables:* Rejected because the approved frontend is Vite + React + Tailwind v4 with a single cohesive dark green theme.
 - **How I can check that it works:**
   - Run `npm run build` in `e:\GodsEye\frontend` and inspect `e:\GodsEye\frontend\src\styles\tokens.css`.
+
+### Entry 15 — Step 2: Milestone (d) full green UI, overlay colors, settings and triggers APIs
+- **Date and time:** 2026-11-27 10:53 IST
+- **Milestone:** Milestone (d) — Full UI & Supporting APIs
+- **What changed:**
+  - Updated `backend/app/perception/overlay.py` so bounding boxes use `#10B981` (`BGR (129, 185, 16)`) and track IDs use `#A3E635` (`BGR (53, 230, 163)`) over deep `#04120C` pills.
+  - Extended `backend/app/db/models.py`, `backend/app/db/repositories.py`, and `backend/app/main.py` and added `backend/app/api/routes_settings.py` (`GET`/`PATCH /api/settings` returning non-secret settings + key-configured booleans only) and `backend/app/api/routes_triggers.py` (`GET`/`POST`/`DELETE /api/triggers` dry-run rules preview).
+  - Built the full 6-page frontend in `frontend/src/`: `types/api.ts`, `api/client.ts`, `components/ui/BrandMark.tsx`, `components/ui/Primitives.tsx`, `components/shell/Sidebar.tsx`, `components/shell/AppShell.tsx`, `App.tsx`, and all 6 pages (`LiveMonitorPage`, `SourcesPage`, `ModulesPage`, `EventsSearchPage`, `TriggersPage`, `SettingsPage`).
+- **How it works:**
+  - `AppShell` + `Sidebar` replicate Arch-Nemesis's collapsible/resizable `256px` left sidebar, mobile drawer, floating top controls, studio grid background, mono hierarchy, and card rhythm while strictly enforcing the dark forest-green palette with zero black, charcoal, or orange colors.
+  - `LiveMonitorPage` renders the live WebSocket canvas (plus MJPEG fallback toggle), FPS/track telemetry strip, live AI Scene Narration panel with explicit `"AI-generated description; may be inaccurate."` badge, and real-time `WS /ws/feed` timeline.
+  - `SourcesPage` handles create/edit/delete/start/stop and masks RTSP passwords in displayed URIs; `EventsSearchPage` queries SQLite FTS5 across events and descriptions with JPEG evidence lightbox; `TriggersPage` manages Milestone (f) dry-run previews; `SettingsPage` updates runtime VLM/detection/retention settings without exposing secrets.
+- **Why we did it this way:**
+  - Persisting `app_settings` in SQLite and exposing only boolean API-key flags prevents accidental secret leakage over HTTP while letting runtime changes take effect immediately.
+- **What we tried or rejected, and why:**
+  - *Retaining Milestone (a)'s neutral gray/slate utility classes or Arch-Nemesis's black/orange accents:* Rejected and audited out so every surface and control uses the green CSS variables.
+- **How I can check that it works:**
+  - Run `npm run build` in `frontend/` and `pytest -v` in `backend/`, then browse `/`, `/sources`, `/modules`, `/events`, `/triggers`, and `/settings`.

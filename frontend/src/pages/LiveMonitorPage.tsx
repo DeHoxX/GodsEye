@@ -1,295 +1,533 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
+  Camera,
+  Eye,
+  Play,
+  Radio,
+  Sparkles,
+  Square,
+  Video,
+} from "lucide-react";
+import {
+  buildFeedWsUrl,
+  buildMjpegUrl,
+  buildStreamWsUrl,
   createSource,
-  deleteSource,
-  fetchHealth,
-  fetchSources,
+  fetchDescriptions,
+  fetchEvents,
   startSource,
   stopSource,
 } from "../api/client";
-import { LiveVideoViewer } from "../components/monitor/LiveVideoViewer";
-import type { HealthInfo, SourceItem, SourceKind } from "../types/api";
+import type {
+  DescriptionItem,
+  EventItem,
+  FeedEnvelope,
+  HealthInfo,
+  SourceItem,
+  StreamFrameHeader,
+} from "../types/api";
+import {
+  AIDisclaimerBadge,
+  Badge,
+  Button,
+  Card,
+  EmptyStateCard,
+  ErrorBanner,
+  MetricTile,
+  SectionEyebrow,
+} from "../components/ui/Primitives";
+import type { NavRoute } from "../components/shell/Sidebar";
 
-export function LiveMonitorPage() {
-  const [health, setHealth] = useState<HealthInfo | null>(null);
-  const [sources, setSources] = useState<SourceItem[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+interface LiveMonitorPageProps {
+  sources: SourceItem[];
+  selectedSourceId: string | null;
+  onSelectSource: (sourceId: string) => void;
+  onSourcesUpdated: () => Promise<void>;
+  onNavigate: (route: NavRoute) => void;
+  health: HealthInfo | null;
+}
+
+export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
+  sources,
+  selectedSourceId,
+  onSelectSource,
+  onSourcesUpdated,
+  onNavigate,
+  health,
+}) => {
   const [error, setError] = useState<string | null>(null);
+  const [busySourceId, setBusySourceId] = useState<string | null>(null);
+  const [streamMode, setStreamMode] = useState<"ws" | "mjpeg">("ws");
+  const [wsConnected, setWsConnected] = useState(false);
+  const [latestHeader, setLatestHeader] = useState<StreamFrameHeader | null>(null);
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [descriptions, setDescriptions] = useState<DescriptionItem[]>([]);
 
-  const [name, setName] = useState("Test Video");
-  const [kind, setKind] = useState<SourceKind>("file");
-  const [uri, setUri] = useState("data/sample_videos/test.mp4");
-  const [frameSkip, setFrameSkip] = useState(1);
-  const [loopFile, setLoopFile] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const [h, s] = await Promise.all([fetchHealth(), fetchSources()]);
-      setHealth(h);
-      setSources(s);
-      setSelectedId((prev) => {
-        if (prev && s.some((item) => item.id === prev)) return prev;
-        return s.length > 0 ? s[0].id : null;
-      });
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reach backend");
-    }
-  }, []);
+  const selectedSource = useMemo(
+    () => sources.find((s) => s.id === selectedSourceId) ?? sources[0] ?? null,
+    [sources, selectedSourceId],
+  );
 
+  // Load recent persisted events & descriptions when selected source changes
   useEffect(() => {
-    void refresh();
-    const timer = window.setInterval(() => {
-      void refresh();
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
-
-  const handleAddSource = async (e: FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const created = await createSource({
-        name: name.trim() || "Source",
-        kind,
-        uri: uri.trim(),
-        enabled: true,
-        frame_skip: frameSkip,
-        loop_file: loopFile,
-      });
-      setSelectedId(created.id);
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create source");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleToggleRun = async (item: SourceItem) => {
-    setError(null);
-    try {
-      if (item.enabled && item.state !== "stopped") {
-        await stopSource(item.id);
-      } else {
-        await startSource(item.id);
+    let active = true;
+    const loadHistory = async () => {
+      try {
+        const filter = selectedSource ? { source_id: selectedSource.id } : {};
+        const [evRows, descRows] = await Promise.all([
+          fetchEvents({ ...filter, limit: 30 }),
+          fetchDescriptions({ ...filter, limit: 15 }),
+        ]);
+        if (!active) return;
+        setEvents(evRows);
+        setDescriptions(descRows);
+      } catch (err) {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Failed to load live history");
       }
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Source action failed");
-    }
-  };
+    };
+    void loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [selectedSource?.id]);
 
-  const handleDelete = async (id: string) => {
+  // Real-time event & VLM scene description feed via WS /ws/feed
+  useEffect(() => {
+    const ws = new WebSocket(buildFeedWsUrl(selectedSource?.id));
+    ws.onmessage = (evt) => {
+      try {
+        const envelope = JSON.parse(String(evt.data)) as FeedEnvelope;
+        if (envelope.kind === "event") {
+          const item = envelope.payload as unknown as EventItem;
+          setEvents((prev) => {
+            if (prev.some((p) => p.id === item.id)) return prev;
+            return [item, ...prev].slice(0, 50);
+          });
+        } else if (envelope.kind === "description") {
+          const item = envelope.payload as unknown as DescriptionItem;
+          setDescriptions((prev) => {
+            if (prev.some((p) => p.id === item.id)) return prev;
+            return [item, ...prev].slice(0, 20);
+          });
+        }
+      } catch {
+        // Ignore malformed non-JSON messages
+      }
+    };
+    return () => {
+      ws.close();
+    };
+  }, [selectedSource?.id]);
+
+  // Annotated video stream WebSocket -> HTML5 Canvas
+  useEffect(() => {
+    if (!selectedSource || selectedSource.state !== "connected" || streamMode !== "ws") {
+      setWsConnected(false);
+      return;
+    }
+
+    let cancelled = false;
+    let pendingHeader: StreamFrameHeader | null = null;
+    const ws = new WebSocket(buildStreamWsUrl(selectedSource.id));
+    ws.binaryType = "arraybuffer";
+
+    ws.onopen = () => {
+      if (!cancelled) setWsConnected(true);
+    };
+    ws.onclose = () => {
+      if (!cancelled) setWsConnected(false);
+    };
+    ws.onerror = () => {
+      if (!cancelled) setWsConnected(false);
+    };
+    ws.onmessage = async (event) => {
+      if (cancelled) return;
+      if (typeof event.data === "string") {
+        pendingHeader = JSON.parse(event.data) as StreamFrameHeader;
+        setLatestHeader(pendingHeader);
+        return;
+      }
+
+      const blob = new Blob([event.data as ArrayBuffer], { type: "image/jpeg" });
+      try {
+        const bitmap = await createImageBitmap(blob);
+        const canvas = canvasRef.current;
+        if (canvas && !cancelled) {
+          if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+          }
+          const ctx = canvas.getContext("2d");
+          ctx?.drawImage(bitmap, 0, 0);
+        }
+        bitmap.close();
+      } catch {
+        // Skip decode error if tab backgrounded or cancelled
+      }
+    };
+
+    return () => {
+      cancelled = true;
+      ws.close();
+    };
+  }, [selectedSource?.id, selectedSource?.state, streamMode]);
+
+  const handleQuickStartSample = async () => {
     setError(null);
+    setBusySourceId("__sample__");
     try {
-      await deleteSource(id);
-      await refresh();
+      const samplePath =
+        health?.extra?.sample_test_video_path || "data/sample_videos/test.mp4";
+      const created = await createSource({
+        name: "Lobby Sample Feed",
+        kind: "file",
+        uri: samplePath,
+        enabled: true,
+        frame_skip: 1,
+        loop_file: true,
+      });
+      await startSource(created.id);
+      onSelectSource(created.id);
+      await onSourcesUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      setError(err instanceof Error ? err.message : "Failed to start sample feed");
+    } finally {
+      setBusySourceId(null);
     }
   };
 
-  const selectedSource = sources.find((s) => s.id === selectedId) ?? null;
+  const handleToggleRun = async (src: SourceItem) => {
+    setError(null);
+    setBusySourceId(src.id);
+    try {
+      if (src.state === "connected") {
+        await stopSource(src.id);
+      } else {
+        await startSource(src.id);
+      }
+      await onSourcesUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to toggle source");
+    } finally {
+      setBusySourceId(null);
+    }
+  };
+
+  const latestDescription = descriptions[0] ?? null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded border border-neutral-300 bg-white px-4 py-3">
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
         <div>
-          <h1 className="text-lg font-semibold text-neutral-900">
-            GodsEyE — Milestone A (Capture + Detection Overlay)
+          <SectionEyebrow>Real-Time Surveillance Canvas</SectionEyebrow>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            Live Monitor
           </h1>
-          <p className="text-xs text-neutral-500">
-            Minimal neutral viewer · WebSocket stream with MJPEG fallback
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Newest-frame YOLO11 + ByteTrack detection overlay, VLM scene narration, and live rules feed.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {health ? (
-            <>
-              <span className="rounded border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-neutral-800">
-                Device: {health.device_name} ({health.device}
-                {health.fp16_enabled ? ", FP16" : ", FP32"})
-              </span>
-              <span className="rounded border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-neutral-800">
-                Model: {health.yolo_model}
-              </span>
-              <span className="rounded border border-neutral-300 bg-neutral-50 px-2.5 py-1 text-neutral-800">
-                Active: {health.active_sources}/{health.total_sources}
-              </span>
-            </>
-          ) : (
-            <span className="rounded border border-neutral-300 bg-neutral-100 px-2.5 py-1 text-neutral-600">
-              Connecting to backend…
-            </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {sources.length === 0 && (
+            <Button
+              onClick={handleQuickStartSample}
+              disabled={busySourceId === "__sample__"}
+            >
+              <Play className="size-3.5" />
+              Start Sample Video
+            </Button>
           )}
+          <Button variant="secondary" onClick={() => onNavigate("/sources")}>
+            <Camera className="size-3.5" />
+            Manage Sources
+          </Button>
         </div>
-      </header>
+      </div>
 
-      {error && (
-        <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
-          {error}
+      {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+      {/* Source Selector Strip */}
+      {sources.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {sources.map((src) => {
+              const selected = selectedSource?.id === src.id;
+              return (
+                <button
+                  key={src.id}
+                  type="button"
+                  onClick={() => onSelectSource(src.id)}
+                  className={[
+                    "inline-flex h-8 items-center gap-2 rounded-lg border px-3 font-mono text-xs transition-colors cursor-pointer",
+                    selected
+                      ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] font-semibold text-[var(--accent-lime)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]",
+                  ].join(" ")}
+                >
+                  <Video className="size-3.5" />
+                  <span>{src.name}</span>
+                  <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] uppercase">
+                    {src.state}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedSource && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant={streamMode === "ws" ? "primary" : "outline"}
+                size="sm"
+                onClick={() => setStreamMode("ws")}
+              >
+                WebSocket
+              </Button>
+              <Button
+                variant={streamMode === "mjpeg" ? "primary" : "outline"}
+                size="sm"
+                onClick={() => setStreamMode("mjpeg")}
+              >
+                MJPEG
+              </Button>
+              <Button
+                variant={selectedSource.state === "connected" ? "secondary" : "primary"}
+                size="sm"
+                disabled={busySourceId === selectedSource.id}
+                onClick={() => handleToggleRun(selectedSource)}
+              >
+                {selectedSource.state === "connected" ? (
+                  <>
+                    <Square className="size-3" /> Stop Feed
+                  </>
+                ) : (
+                  <>
+                    <Play className="size-3" /> Start Feed
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <aside className="space-y-4">
-          <form
-            onSubmit={handleAddSource}
-            className="space-y-3 rounded border border-neutral-300 bg-white p-4 text-xs"
-          >
-            <h2 className="text-sm font-semibold text-neutral-900">Add Video Source</h2>
-
-            <div className="space-y-1">
-              <label className="block font-medium text-neutral-700">Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded border border-neutral-300 px-2.5 py-1.5 text-neutral-900"
-                required
-              />
+      {!selectedSource ? (
+        <EmptyStateCard
+          icon={<Eye className="size-5" />}
+          title="No video sources configured yet"
+          description="Connect a local webcam, RTSP camera, or the bundled sample stream to view real-time emerald detection overlays and live AI scene descriptions."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={handleQuickStartSample} disabled={busySourceId === "__sample__"}>
+                <Play className="size-3.5" /> Load Sample Feed
+              </Button>
+              <Button variant="outline" onClick={() => onNavigate("/sources")}>
+                Add Custom Source
+              </Button>
             </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="block font-medium text-neutral-700">Kind</label>
-                <select
-                  value={kind}
-                  onChange={(e) => {
-                    const nextKind = e.target.value as SourceKind;
-                    setKind(nextKind);
-                    if (nextKind === "webcam") {
-                      setUri("0");
-                      setName("Webcam 0");
-                    } else if (nextKind === "file") {
-                      setUri("data/sample_videos/test.mp4");
-                      setName("Test Video");
-                    } else {
-                      setUri("rtsp://127.0.0.1:8554/stream");
-                      setName("RTSP Stream");
-                    }
-                  }}
-                  className="w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-neutral-900"
-                >
-                  <option value="file">File</option>
-                  <option value="webcam">Webcam</option>
-                  <option value="rtsp">RTSP</option>
-                </select>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left 8 Columns: Live Video Canvas + VLM Scene Narration */}
+          <div className="space-y-4 lg:col-span-8">
+            <Card className="overflow-hidden p-3">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Badge tone={selectedSource.state === "connected" ? "emerald" : "surface"}>
+                    <Radio className="size-3" />
+                    {selectedSource.state.toUpperCase()}
+                  </Badge>
+                  <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
+                    {selectedSource.name}
+                  </span>
+                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    {streamMode === "ws"
+                      ? wsConnected
+                        ? "WS Binary Live"
+                        : "WS Idle"
+                      : "MJPEG Fallback"}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-[var(--accent-lime)]">
+                  Boxes: #10B981 · IDs: #A3E635
+                </span>
               </div>
 
-              <div className="space-y-1">
-                <label className="block font-medium text-neutral-700">Frame Skip</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={frameSkip}
-                  onChange={(e) => setFrameSkip(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full rounded border border-neutral-300 px-2.5 py-1.5 text-neutral-900"
+              <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+                {selectedSource.state !== "connected" ? (
+                  <div className="px-6 text-center">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Source is currently {selectedSource.state}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+                      Click “Start Feed” above to begin real-time capture &amp; detection.
+                    </p>
+                  </div>
+                ) : streamMode === "ws" ? (
+                  <canvas
+                    ref={canvasRef}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  <img
+                    src={buildMjpegUrl(selectedSource.id)}
+                    alt={`${selectedSource.name} live stream`}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                )}
+              </div>
+
+              {/* Telemetry strip */}
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <MetricTile
+                  label="Capture FPS"
+                  value={(latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)}
+                />
+                <MetricTile
+                  label="Detection FPS"
+                  value={(latestHeader?.detection_fps ?? selectedSource.detection_fps).toFixed(1)}
+                  highlight
+                />
+                <MetricTile
+                  label="Active Tracks"
+                  value={latestHeader?.active_tracks ?? selectedSource.active_tracks}
+                  highlight
+                />
+                <MetricTile
+                  label="Dropped Frames"
+                  value={latestHeader?.dropped_frames ?? selectedSource.dropped_frames}
+                />
+                <MetricTile
+                  label="Frame #"
+                  value={latestHeader?.frame_id ?? "—"}
                 />
               </div>
-            </div>
+            </Card>
 
-            <div className="space-y-1">
-              <label className="block font-medium text-neutral-700">
-                {kind === "webcam" ? "Device Index" : kind === "rtsp" ? "RTSP URL" : "File Path"}
-              </label>
-              <input
-                type="text"
-                value={uri}
-                onChange={(e) => setUri(e.target.value)}
-                className="w-full rounded border border-neutral-300 px-2.5 py-1.5 font-mono text-neutral-900"
-                required
-              />
-            </div>
-
-            {kind === "file" && (
-              <label className="flex items-center gap-2 text-neutral-700">
-                <input
-                  type="checkbox"
-                  checked={loopFile}
-                  onChange={(e) => setLoopFile(e.target.checked)}
+            {/* AI Scene Description Panel */}
+            <Card className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="size-4 text-[var(--accent-lime)]" />
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Latest AI Scene Narration
+                  </h2>
+                </div>
+                <AIDisclaimerBadge
+                  text={
+                    latestDescription?.disclaimer ??
+                    "AI-generated description; may be inaccurate."
+                  }
                 />
-                Loop video file at EOF
-              </label>
-            )}
+              </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded bg-neutral-900 px-3 py-2 font-medium text-white hover:bg-neutral-700 disabled:opacity-50"
-            >
-              {submitting ? "Adding…" : "Add & Start Source"}
-            </button>
-          </form>
+              {latestDescription ? (
+                <div className="mt-3 space-y-3">
+                  <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+                    {latestDescription.summary}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                    <Badge tone="surface">
+                      {latestDescription.provider} / {latestDescription.model}
+                    </Badge>
+                    <span>Latency: {latestDescription.latency_ms} ms</span>
+                    <span>·</span>
+                    <span>{new Date(latestDescription.timestamp_ms).toLocaleTimeString()}</span>
+                  </div>
 
-          <div className="space-y-2 rounded border border-neutral-300 bg-white p-4">
-            <h2 className="text-sm font-semibold text-neutral-900">Sources</h2>
-            {sources.length === 0 ? (
-              <p className="text-xs text-neutral-500">No sources registered yet.</p>
-            ) : (
-              <ul className="space-y-2">
-                {sources.map((src) => (
-                  <li
-                    key={src.id}
-                    className={`rounded border p-2.5 text-xs ${
-                      src.id === selectedId
-                        ? "border-neutral-900 bg-neutral-50"
-                        : "border-neutral-200 bg-white"
-                    }`}
+                  {descriptions.length > 1 && (
+                    <div className="border-t border-[var(--border-subtle)] pt-3">
+                      <div className="mb-2 font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+                        Recent Scene Notes
+                      </div>
+                      <div className="space-y-1.5">
+                        {descriptions.slice(1, 4).map((desc) => (
+                          <div
+                            key={desc.id}
+                            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+                          >
+                            <span className="mr-2 font-mono text-[10px] text-[var(--accent-lime)]">
+                              {new Date(desc.timestamp_ms).toLocaleTimeString()}
+                            </span>
+                            {desc.summary}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-3 font-mono text-xs text-[var(--text-secondary)]">
+                  Waiting for the VLM worker to narrate the active frame (non-blocking every ~2s).
+                </p>
+              )}
+            </Card>
+          </div>
+
+          {/* Right 4 Columns: Real-Time Event Timeline */}
+          <Card className="flex flex-col p-4 lg:col-span-4">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+              <div className="flex items-center gap-2">
+                <Activity className="size-4 text-[var(--accent-primary)]" />
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Live Event Timeline
+                </h2>
+              </div>
+              <Badge tone="outline">{events.length} events</Badge>
+            </div>
+
+            <div className="sidebar-scrollbar mt-3 max-h-[620px] flex-1 space-y-2 overflow-y-auto pr-1">
+              {events.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center font-mono text-xs text-[var(--text-secondary)]">
+                  No events recorded for this source yet. Start the feed to capture track transitions and module alerts.
+                </div>
+              ) : (
+                events.map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 transition-colors hover:border-[var(--accent-primary)]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(src.id)}
-                        className="text-left font-semibold text-neutral-900 hover:underline"
-                      >
-                        {src.name}
-                      </button>
-                      <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[11px] text-neutral-700">
-                        {src.state}
+                      <Badge tone={ev.module_id === "core" ? "surface" : "lime"}>
+                        {ev.event_type}
+                      </Badge>
+                      <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                        {new Date(ev.timestamp_ms).toLocaleTimeString()}
                       </span>
                     </div>
-                    <div className="mt-1 truncate font-mono text-[11px] text-neutral-500">
-                      {src.kind}: {src.uri}
+                    <p className="mt-1.5 text-xs font-medium text-[var(--text-primary)]">
+                      {ev.label}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[var(--text-secondary)]">
+                      <span>
+                        {ev.module_id} · conf {(ev.confidence * 100).toFixed(0)}%
+                      </span>
+                      {ev.track_id !== null && (
+                        <span className="text-[var(--accent-lime)]">#{ev.track_id}</span>
+                      )}
                     </div>
-                    <div className="mt-1 text-[11px] text-neutral-600">
-                      FPS {src.capture_fps.toFixed(1)} · Det {src.detection_fps.toFixed(1)} · Tracks{" "}
-                      {src.active_tracks}
-                    </div>
-                    {src.last_error && (
-                      <div className="mt-1 text-[11px] text-red-700">{src.last_error}</div>
+                    {ev.evidence_url && (
+                      <img
+                        src={ev.evidence_url}
+                        alt={ev.label}
+                        className="mt-2 h-24 w-full rounded-md border border-[var(--border-subtle)] object-cover"
+                        loading="lazy"
+                      />
                     )}
-                    <div className="mt-2 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleRun(src)}
-                        className="rounded border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium hover:bg-neutral-100"
-                      >
-                        {src.enabled && src.state !== "stopped" ? "Stop" : "Start"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleDelete(src.id)}
-                        className="rounded border border-neutral-300 bg-white px-2 py-1 text-[11px] text-red-700 hover:bg-red-50"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </aside>
-
-        <main className="lg:col-span-2">
-          <LiveVideoViewer source={selectedSource} />
-        </main>
-      </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
-}
+};
