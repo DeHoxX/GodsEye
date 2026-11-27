@@ -69,6 +69,16 @@ class YoloByteTracker:
             self._model.to("cpu")
 
         self._tracker_cfg = YAML.load(check_yaml("bytetrack.yaml"))
+        self._tracker_cfg.update(
+            {
+                "track_buffer": 45,
+                "track_high_thresh": 0.45,
+                "track_low_thresh": 0.15,
+                "new_track_thresh": 0.45,
+                "match_thresh": 0.70,
+                "fuse_score": True,
+            }
+        )
 
     @staticmethod
     def _resolve_model_path(model_name: str) -> str:

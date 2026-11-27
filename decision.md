@@ -284,3 +284,23 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Selecting `gemini-omni-flash-preview` or `-image`/`-lite` variants:* Rejected in favor of full non-preview `gemini-3.8-flash` for reliable text scene narration.
 - **How I can check that it works:**
   - Check `GET /api/health` (`vlm_status: "healthy"`, `vlm_model: "gemini-3.8-flash"`) and `GET /api/descriptions` after streaming `test.mp4`.
+
+### Entry 13 — Step 0C: Track ID investigation and ByteTrack / entry confirmation tuning
+- **Date and time:** 2026-11-27 10:42 IST
+- **Milestone:** Step 0C — Track ID Investigation & Tuning
+- **What changed:**
+  - Inspected `data/sample_videos/test.mp4` (`360 frames`, `12.0 fps`, `30s`) frame-by-frame alongside annotated frame outputs (`step0c_frame_*.jpg`).
+  - Updated ByteTrack configuration in `backend/app/perception/detector.py` (`track_buffer=45`, `track_high_thresh=0.45`, `track_low_thresh=0.15`, `new_track_thresh=0.45`, `match_thresh=0.70`, `fuse_score=True`).
+  - Updated `backend/app/events/engine.py` to require `confirm_hits=3` (`consecutive_hits >= 3`) before emitting `entered`, reset consecutive hits on missed frames, and stabilize confirmed track class labels using `best_conf` so transient low-confidence misclassifications cannot flip-flop counts.
+  - Updated `test_event_engine_stationary_and_lifecycle` in `backend/tests/test_milestones_b_c.py` to cover the `confirm_hits=3` rule.
+- **How it works:**
+  - Visual inspection showed `6` real people appear across the clip (`1` in frames 22–76, `2` in frames 183–252, and `3` in frames 342–360). Before tuning, `person` track `#1` oscillated with `dog (0.43)` at frames 40–53 (`count_changed` spiked to `12`), a 1-frame false `chair` appeared at frame 344, and overlapping crossers caused an ID switch (`#7` -> `#9`); additionally, the previous 15s test stopped mid-clip (seeing only `3` `entered` events) whereas a 30s looping run cross-counted across loop EOF (`9` distinct track IDs).
+  - With `confirm_hits=3`, `best_conf` class locking, and `track_buffer=45`:
+    - Single-pass `test.mp4` emitted `entered: 6`, `left: 3`, `count_changed: 8` (eliminating `1 -> 0 -> 1` flicker and 1-frame `chair` false positives).
+    - Full 30s live WebSocket verification recorded `313` frames (`12.26` capture FPS / `12.47` detection FPS), `7` distinct track IDs (`[1, 2, 3, 4, 5, 6, 7]`), and `17` events (`entered: 6`, `count_changed: 8`, `left: 3`).
+- **Why we did it this way:**
+  - Requiring 3 consecutive detections eliminates 1-frame detector noise and stabilizes event timelines without noticeable latency (~0.25s at 12 FPS), while higher `track_buffer` preserves IDs across brief occlusions.
+- **What we tried or rejected, and why:**
+  - *Lowering global `yolo_conf` below `0.35`:* Rejected because it increases background class noise (`dog`, `chair`).
+- **How I can check that it works:**
+  - Run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` inside `backend/` (`8 passed`) and stream `test.mp4` for 30s to inspect `GET /api/events`.

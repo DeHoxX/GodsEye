@@ -121,7 +121,7 @@ def test_sqlite_wal_schema_and_fts5_and_retention(tmp_path: Path) -> None:
 
 def test_event_engine_stationary_and_lifecycle() -> None:
     engine = EventEngine(
-        confirm_hits=2,
+        confirm_hits=3,
         disappear_grace_sec=1.0,
         stationary_seconds=5.0,
         stationary_iou_threshold=0.85,
@@ -137,14 +137,18 @@ def test_event_engine_stationary_and_lifecycle() -> None:
         )
     ]
 
-    # Frame 1 & 2 confirm entry and count change
+    # Frames 1 & 2 build consecutive hits; Frame 3 confirms entry and count change
     ev1 = engine.process_detections(
         FramePacket("s1", 1, 1.0, 1000, frame, 320, 240), det_bag, now_mono=1.0
     )
     assert ev1 == []
+    ev1b = engine.process_detections(
+        FramePacket("s1", 2, 1.2, 1200, frame, 320, 240), det_bag, now_mono=1.2
+    )
+    assert ev1b == []
 
     ev2 = engine.process_detections(
-        FramePacket("s1", 2, 1.5, 1500, frame, 320, 240), det_bag, now_mono=1.5
+        FramePacket("s1", 3, 1.5, 1500, frame, 320, 240), det_bag, now_mono=1.5
     )
     types_2 = {e.event_type for e in ev2}
     assert {"entered", "count_changed"}.issubset(types_2)

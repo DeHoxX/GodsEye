@@ -36,10 +36,12 @@ class TrackStateEntry:
     track_id: int
     class_name: str
     last_conf: float
+    best_conf: float
     last_bbox: tuple[int, int, int, int]
     first_seen_ts: float
     last_seen_ts: float
     hits: int = 1
+    consecutive_hits: int = 1
     entered_emitted: bool = False
     stationary_anchor_bbox: tuple[int, int, int, int] = (0, 0, 0, 0)
     stationary_since_ts: float = 0.0
@@ -77,7 +79,7 @@ class EventEngine:
     def __init__(
         self,
         *,
-        confirm_hits: int = 2,
+        confirm_hits: int = 3,
         disappear_grace_sec: float = 1.5,
         stationary_seconds: float | None = None,
         stationary_iou_threshold: float | None = None,
@@ -125,22 +127,31 @@ class EventEngine:
                         track_id=det.track_id,
                         class_name=det.class_name,
                         last_conf=det.confidence,
+                        best_conf=det.confidence,
                         last_bbox=det.bbox_xyxy,
                         first_seen_ts=now_ts,
                         last_seen_ts=now_ts,
                         hits=1,
+                        consecutive_hits=1,
                         stationary_anchor_bbox=det.bbox_xyxy,
                         stationary_since_ts=now_ts,
                     )
                     history.tracks[det.track_id] = entry
                 else:
                     entry.hits += 1
-                    entry.class_name = det.class_name
+                    entry.consecutive_hits += 1
+                    if det.confidence >= entry.best_conf or (
+                        entry.class_name != "person"
+                        and det.class_name == "person"
+                        and det.confidence >= 0.45
+                    ):
+                        entry.class_name = det.class_name
+                        entry.best_conf = det.confidence
                     entry.last_conf = det.confidence
                     entry.last_bbox = det.bbox_xyxy
                     entry.last_seen_ts = now_ts
 
-                if not entry.entered_emitted and entry.hits >= self.confirm_hits:
+                if not entry.entered_emitted and entry.consecutive_hits >= self.confirm_hits:
                     entry.entered_emitted = True
                     emitted.append(
                         CandidateEvent(
@@ -202,6 +213,7 @@ class EventEngine:
             for tid, entry in history.tracks.items():
                 if tid in seen_ids:
                     continue
+                entry.consecutive_hits = 0
                 if (now_ts - entry.last_seen_ts) >= self.disappear_grace_sec:
                     expired_ids.append(tid)
                     if entry.entered_emitted:
