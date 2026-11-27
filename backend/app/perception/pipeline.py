@@ -1,0 +1,164 @@
+"""Perception loop consuming latest captured frames, running YOLO+ByteTrack, and emitting events."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from typing import TYPE_CHECKING, Any
+
+from app.capture.base import (
+    AnnotatedFramePacket,
+    LatestSlot,
+    SourceRuntimeConfig,
+    TrackDetection,
+)
+from app.capture.worker import CaptureWorker
+from app.perception.detector import YoloByteTracker
+from app.perception.overlay import render_overlay_and_encode
+
+if TYPE_CHECKING:
+    from app.events.bus import EventBus
+    from app.events.engine import EventEngine
+
+logger = logging.getLogger(__name__)
+
+
+class PerceptionPipeline:
+    """Runs detection/tracking on newest captured frames with configurable frame_skip."""
+
+    def __init__(
+        self,
+        config: SourceRuntimeConfig,
+        capture_worker: CaptureWorker,
+        detector: YoloByteTracker,
+        *,
+        event_engine: EventEngine | None = None,
+        event_bus: EventBus | None = None,
+    ) -> None:
+        self.config = config
+        self.capture_worker = capture_worker
+        self.detector = detector
+        self.event_engine = event_engine
+        self.event_bus = event_bus
+        self.annotated_slot: LatestSlot[AnnotatedFramePacket] = LatestSlot()
+
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._tracker: Any = detector.create_tracker()
+
+        self.detection_fps: float = 0.0
+        self.active_tracks: int = 0
+        self._last_detections: list[TrackDetection] = []
+        self._processed_count: int = 0
+        self._last_detect_ts: float | None = None
+
+    def start(self) -> None:
+        """Start the background perception thread."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._run_loop,
+            name=f"percept-{self.config.id[:8]}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self, timeout: float = 3.0) -> None:
+        """Stop the background perception thread."""
+        self._stop_event.set()
+        self.annotated_slot.clear()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=timeout)
+        self._thread = None
+
+    def reset_tracker(self) -> None:
+        """Reset session-scoped ByteTrack state (e.g., on source restart)."""
+        self._tracker = self.detector.create_tracker()
+        self._last_detections = []
+        self.active_tracks = 0
+        if self.event_engine is not None:
+            self.event_engine.reset_source(self.config.id)
+
+    def _run_loop(self) -> None:
+        last_capture_seq = 0
+        while not self._stop_event.is_set():
+            item = self.capture_worker.latest_slot.get_latest(
+                last_capture_seq,
+                timeout=0.25,
+                mark_consumed=True,
+            )
+            if item is None:
+                continue
+
+            new_seq, packet = item
+            last_capture_seq = new_seq
+
+            skip = max(1, self.config.frame_skip)
+            should_detect = (self._processed_count % skip) == 0
+            self._processed_count += 1
+
+            if should_detect:
+                try:
+                    detections = self.detector.track_frame(packet.bgr, self._tracker)
+                    self._last_detections = detections
+                except Exception as exc:  # pragma: no cover - defensive runtime guard
+                    logger.exception("Detection failed for source %s: %s", self.config.id, exc)
+                    detections = self._last_detections
+
+                now_mono = time.monotonic()
+                if self._last_detect_ts is not None:
+                    dt = now_mono - self._last_detect_ts
+                    if dt > 0.0:
+                        inst = 1.0 / dt
+                        self.detection_fps = (
+                            inst
+                            if self.detection_fps == 0.0
+                            else (0.85 * self.detection_fps + 0.15 * inst)
+                        )
+                self._last_detect_ts = now_mono
+            else:
+                detections = self._last_detections
+
+            self.active_tracks = len(detections)
+            total_dropped = (
+                self.capture_worker.latest_slot.dropped_count
+                + self.annotated_slot.dropped_count
+            )
+
+            jpeg_bytes, out_w, out_h = render_overlay_and_encode(
+                packet.bgr,
+                detections,
+                frame_id=packet.frame_id,
+                capture_fps=self.capture_worker.capture_fps,
+                detection_fps=self.detection_fps,
+                dropped_frames=total_dropped,
+            )
+
+            if should_detect and self.event_engine is not None and self.event_bus is not None:
+                try:
+                    candidates = self.event_engine.process_detections(packet, detections)
+                    for cand in candidates:
+                        self.event_bus.publish_threadsafe(
+                            "candidate_event",
+                            {"candidate": cand, "jpeg_bytes": jpeg_bytes},
+                        )
+                except Exception as exc:  # pragma: no cover - defensive runtime guard
+                    logger.exception("EventEngine error for source %s: %s", self.config.id, exc)
+
+            annotated = AnnotatedFramePacket(
+                source_id=self.config.id,
+                frame_id=packet.frame_id,
+                captured_wall_time_ms=packet.wall_time_ms,
+                processed_wall_time_ms=int(time.time() * 1000),
+                jpeg_bytes=jpeg_bytes,
+                width=out_w,
+                height=out_h,
+                capture_fps=self.capture_worker.capture_fps,
+                detection_fps=self.detection_fps,
+                capture_dropped_frames=total_dropped,
+                inference_ran=should_detect,
+                detections=detections,
+            )
+            self.annotated_slot.put(annotated)

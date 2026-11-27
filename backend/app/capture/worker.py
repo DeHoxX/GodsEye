@@ -1,0 +1,231 @@
+"""Dedicated capture thread per source with latest-frame-only slot and auto-reconnect."""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import cv2
+
+from app.capture.base import FramePacket, LatestSlot, SourceRuntimeConfig, SourceState
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class CaptureWorker:
+    """Reads frames from webcam, RTSP, or local video file on a dedicated thread.
+
+    Only the newest frame is retained in ``latest_slot``; unread frames are
+    overwritten immediately so capture latency never accumulates.
+    """
+
+    def __init__(self, config: SourceRuntimeConfig) -> None:
+        self.config = config
+        self.latest_slot: LatestSlot[FramePacket] = LatestSlot()
+
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._state_lock = threading.Lock()
+
+        self.state: SourceState = "idle"
+        self.capture_fps: float = 0.0
+        self.width: int | None = None
+        self.height: int | None = None
+        self.reconnect_attempts: int = 0
+        self.last_error: str | None = None
+        self._frame_counter: int = 0
+
+    def start(self) -> None:
+        """Start the background capture thread if not already running."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._set_state("connecting")
+        self._thread = threading.Thread(
+            target=self._run_loop,
+            name=f"capture-{self.config.id[:8]}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self, timeout: float = 3.0) -> None:
+        """Signal the capture thread to stop and wait briefly for exit."""
+        self._stop_event.set()
+        self.latest_slot.clear()
+        if self._thread is not None and self._thread.is_alive():
+            self._thread.join(timeout=timeout)
+        self._thread = None
+        self._set_state("stopped")
+
+    def _set_state(self, state: SourceState, error: str | None = None) -> None:
+        with self._state_lock:
+            self.state = state
+            self.last_error = error
+
+    def _resolve_file_path(self, uri: str) -> Path:
+        candidate = Path(uri)
+        if candidate.is_absolute():
+            return candidate
+        return (settings.project_root / candidate).resolve()
+
+    def _open_capture(self) -> tuple[cv2.VideoCapture | None, float, str | None]:
+        kind = self.config.kind
+        uri = self.config.uri
+
+        if kind == "file":
+            file_path = self._resolve_file_path(uri)
+            if not file_path.exists():
+                return None, 0.0, f"Video file not found: {file_path}"
+            cap = cv2.VideoCapture(str(file_path))
+            if not cap.isOpened():
+                cap.release()
+                return None, 0.0, f"OpenCV could not open video file: {file_path}"
+            native_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+            if native_fps <= 0.0 or native_fps > 120.0:
+                native_fps = 30.0
+            fps = self.config.target_fps or native_fps
+            return cap, fps, None
+
+        if kind == "webcam":
+            try:
+                index = int(uri)
+            except ValueError:
+                return None, 0.0, f"Invalid webcam index: {uri!r}"
+
+            cap: cv2.VideoCapture | None = None
+            if sys.platform.startswith("win"):
+                cap = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+                if not cap.isOpened():
+                    cap.release()
+                    cap = None
+            if cap is None:
+                cap = cv2.VideoCapture(index)
+            if not cap.isOpened():
+                cap.release()
+                return None, 0.0, f"Could not open webcam index {index}"
+            cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            fps = self.config.target_fps or 0.0
+            return cap, fps, None
+
+        # RTSP / network stream
+        if "OPENCV_FFMPEG_CAPTURE_OPTIONS" not in os.environ:
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
+                "rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000"
+            )
+        cap = cv2.VideoCapture(uri, cv2.CAP_FFMPEG)
+        if not cap.isOpened():
+            cap.release()
+            cap = cv2.VideoCapture(uri)
+        if not cap.isOpened():
+            cap.release()
+            return None, 0.0, "Could not connect to RTSP stream"
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        fps = self.config.target_fps or 0.0
+        return cap, fps, None
+
+    def _backoff_wait(self, attempt_index: int) -> None:
+        delays = settings.rtsp_reconnect_delays
+        delay = delays[min(attempt_index, len(delays) - 1)] if delays else 2.0
+        self._stop_event.wait(timeout=delay)
+
+    def _run_loop(self) -> None:
+        backoff_idx = 0
+        while not self._stop_event.is_set():
+            cap, target_fps, err = self._open_capture()
+            if cap is None:
+                if self.config.kind == "file":
+                    self._set_state("error", err)
+                    logger.warning("Source %s file open failed: %s", self.config.id, err)
+                    return
+                self.reconnect_attempts += 1
+                self._set_state("reconnecting", err)
+                logger.warning(
+                    "Source %s connection failed (attempt %d): %s",
+                    self.config.id,
+                    self.reconnect_attempts,
+                    err,
+                )
+                self._backoff_wait(backoff_idx)
+                backoff_idx += 1
+                continue
+
+            backoff_idx = 0
+            self._set_state("connected", None)
+            frame_interval = (1.0 / target_fps) if target_fps > 0.0 else 0.0
+            next_due = time.monotonic()
+            last_emit_ts: float | None = None
+
+            try:
+                while not self._stop_event.is_set():
+                    ok, frame = cap.read()
+                    if not ok or frame is None:
+                        if self.config.kind == "file":
+                            if self.config.loop_file:
+                                cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                                ok_loop, frame_loop = cap.read()
+                                if ok_loop and frame_loop is not None:
+                                    frame = frame_loop
+                                    next_due = time.monotonic()
+                                else:
+                                    # Reopen file if backend codec does not seek cleanly.
+                                    break
+                            else:
+                                self._set_state("stopped", None)
+                                return
+                        else:
+                            self.reconnect_attempts += 1
+                            self._set_state("reconnecting", "Stream read failed; reconnecting")
+                            logger.warning(
+                                "Source %s dropped stream; reconnecting (attempt %d)",
+                                self.config.id,
+                                self.reconnect_attempts,
+                            )
+                            break
+
+                    now_mono = time.monotonic()
+                    if frame_interval > 0.0:
+                        sleep_for = next_due - now_mono
+                        if sleep_for > 0.0:
+                            if self._stop_event.wait(timeout=sleep_for):
+                                return
+                            now_mono = time.monotonic()
+                        # Advance cleanly without burst catch-up after long stalls.
+                        next_due = max(next_due + frame_interval, now_mono)
+
+                    self._frame_counter += 1
+                    h, w = frame.shape[:2]
+                    self.width = w
+                    self.height = h
+
+                    if last_emit_ts is not None:
+                        dt = now_mono - last_emit_ts
+                        if dt > 0.0:
+                            inst_fps = 1.0 / dt
+                            self.capture_fps = (
+                                inst_fps
+                                if self.capture_fps == 0.0
+                                else (0.85 * self.capture_fps + 0.15 * inst_fps)
+                            )
+                    last_emit_ts = now_mono
+
+                    packet = FramePacket(
+                        source_id=self.config.id,
+                        frame_id=self._frame_counter,
+                        timestamp_mono=now_mono,
+                        wall_time_ms=int(time.time() * 1000),
+                        bgr=frame,
+                        width=w,
+                        height=h,
+                    )
+                    self.latest_slot.put(packet)
+            finally:
+                cap.release()
+
+            if not self._stop_event.is_set() and self.config.kind != "file":
+                self._backoff_wait(backoff_idx)
+                backoff_idx += 1

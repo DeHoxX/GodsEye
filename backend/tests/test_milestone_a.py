@@ -1,0 +1,240 @@
+"""Milestone A unit and integration tests."""
+
+from __future__ import annotations
+
+import json
+import struct
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+from fastapi.testclient import TestClient
+
+from app.capture.base import (
+    FramePacket,
+    LatestSlot,
+    SourceRuntimeConfig,
+    TrackDetection,
+    mask_uri_credentials,
+)
+from app.capture.worker import CaptureWorker
+from app.main import app
+from app.perception.pipeline import PerceptionPipeline
+
+
+class _StubDetector:
+    """Lightweight deterministic detector stub for fast unit tests."""
+
+    device_info = {
+        "device": "cpu",
+        "device_name": "StubCPU",
+        "cuda_available": False,
+        "fp16_enabled": False,
+        "yolo_model": "stub",
+        "torch_version": "0.0",
+    }
+
+    def create_tracker(self):
+        return object()
+
+    def track_frame(self, frame_bgr: np.ndarray, tracker) -> list[TrackDetection]:
+        return [
+            TrackDetection(
+                track_id=1,
+                class_id=0,
+                class_name="person",
+                confidence=0.92,
+                bbox_xyxy=(20, 20, 120, 200),
+            )
+        ]
+
+
+def _make_dummy_video(path: Path, frames: int = 45, fps: float = 15.0) -> None:
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    writer = cv2.VideoWriter(str(path), fourcc, fps, (320, 240))
+    assert writer.isOpened()
+    try:
+        for i in range(frames):
+            img = np.zeros((240, 320, 3), dtype=np.uint8)
+            x = (i * 5) % 240
+            cv2.rectangle(img, (x, 60), (x + 50, 160), (0, 220, 120), -1)
+            cv2.putText(img, f"F{i}", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+            writer.write(img)
+    finally:
+        writer.release()
+
+
+def test_latest_slot_drops_stale_frames() -> None:
+    slot: LatestSlot[int] = LatestSlot()
+    for idx in range(1, 11):
+        slot.put(idx)
+
+    assert slot.dropped_count == 9
+    result = slot.get_latest(0, timeout=0.1)
+    assert result is not None
+    seq, val = result
+    assert seq == 10
+    assert val == 10
+
+
+def test_mask_uri_credentials() -> None:
+    assert (
+        mask_uri_credentials("rtsp://admin:SuperSecret@10.0.0.5:554/h264")
+        == "rtsp://***:***@10.0.0.5:554/h264"
+    )
+    assert mask_uri_credentials("rtsp://10.0.0.5:554/h264") == "rtsp://10.0.0.5:554/h264"
+    assert mask_uri_credentials("0") == "0"
+
+
+def test_slow_consumer_500ms_drops_intermediate_frames_without_lag(tmp_path: Path) -> None:
+    video_path = tmp_path / "slow_consumer_test.mp4"
+    _make_dummy_video(video_path, frames=60, fps=30.0)
+
+    cfg = SourceRuntimeConfig(
+        id="slow-test",
+        name="Slow Consumer Test",
+        kind="file",
+        uri=str(video_path),
+        enabled=True,
+        frame_skip=2,
+        loop_file=True,
+    )
+    capture = CaptureWorker(cfg)
+    pipeline = PerceptionPipeline(cfg, capture, _StubDetector())  # type: ignore[arg-type]
+
+    pipeline.start()
+    capture.start()
+    try:
+        first = pipeline.annotated_slot.get_latest(0, timeout=3.0)
+        assert first is not None
+        seq1, pkt1 = first
+
+        # Artificial 500ms consumer stall: ~15 frames should be produced while sleeping.
+        time.sleep(0.55)
+
+        second = pipeline.annotated_slot.get_latest(seq1, timeout=2.0)
+        assert second is not None
+        seq2, pkt2 = second
+
+        assert seq2 - seq1 > 3, f"Expected intermediate frames dropped, got seq1={seq1}, seq2={seq2}"
+        assert pkt2.frame_id - pkt1.frame_id > 3
+        age_ms = int(time.time() * 1000) - pkt2.processed_wall_time_ms
+        assert age_ms < 400, f"Expected fresh frame (<400ms old), got {age_ms}ms"
+    finally:
+        pipeline.stop()
+        capture.stop()
+
+
+def test_rtsp_worker_reconnects_after_disconnect() -> None:
+    """Simulate an RTSP stream dropping mid-read and recovering automatically."""
+
+    class FakeCap:
+        attempts = 0
+
+        def __init__(self, uri: str, *args) -> None:
+            FakeCap.attempts += 1
+            self._attempt = FakeCap.attempts
+            self._reads = 0
+            self._opened = self._attempt != 2  # Fail attempt #2 to test backoff retry.
+
+        def isOpened(self) -> bool:
+            return self._opened
+
+        def set(self, prop: int, val: float) -> bool:
+            return True
+
+        def read(self):
+            self._reads += 1
+            # Attempt #1 drops after 3 frames; Attempt #3 stays connected.
+            if self._attempt == 1 and self._reads > 3:
+                return False, None
+            time.sleep(0.02)
+            frame = np.zeros((120, 160, 3), dtype=np.uint8)
+            return True, frame
+
+        def release(self) -> None:
+            self._opened = False
+
+    cfg = SourceRuntimeConfig(
+        id="rtsp-drop-test",
+        name="RTSP Drop Test",
+        kind="rtsp",
+        uri="rtsp://127.0.0.1:8554/mock",
+        enabled=True,
+    )
+
+    with (
+        patch("app.capture.worker.cv2.VideoCapture", side_effect=FakeCap),
+        patch("app.capture.worker.settings.rtsp_reconnect_delays", [0.05, 0.05]),
+    ):
+        worker = CaptureWorker(cfg)
+        worker.start()
+        try:
+            deadline = time.monotonic() + 4.0
+            last_seq = 0
+            saw_reconnect = False
+            resumed_after_reconnect = False
+            while time.monotonic() < deadline:
+                if worker.reconnect_attempts >= 1:
+                    saw_reconnect = True
+                res = worker.latest_slot.get_latest(last_seq, timeout=0.1)
+                if res is not None:
+                    last_seq, pkt = res
+                    if saw_reconnect and pkt.frame_id > 3:
+                        resumed_after_reconnect = True
+                        break
+            assert saw_reconnect, "Worker never entered reconnect path"
+            assert resumed_after_reconnect, "Worker did not resume frames after reconnect"
+            assert worker.state == "connected"
+        finally:
+            worker.stop()
+
+
+def test_api_sources_and_ws_stream(tmp_path: Path) -> None:
+    video_path = tmp_path / "api_test.mp4"
+    _make_dummy_video(video_path, frames=30, fps=15.0)
+
+    with (
+        patch("app.main.settings.db_path", tmp_path / "test_a.db"),
+        patch("app.main.settings.thumbnails_dir", tmp_path / "thumbs"),
+        patch("app.db.database.settings.db_path", tmp_path / "test_a.db"),
+        TestClient(app) as client,
+    ):
+        # Swap detector to lightweight stub so API test doesn't depend on weights download.
+        app.state.source_manager._detector = _StubDetector()
+
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+
+        created = client.post(
+            "/api/sources",
+            json={
+                "name": "API Test Video",
+                "kind": "file",
+                "uri": str(video_path),
+                "frame_skip": 2,
+                "loop_file": True,
+            },
+        )
+        assert created.status_code == 201
+        source_id = created.json()["id"]
+
+        with client.websocket_connect(f"/ws/sources/{source_id}/stream") as ws:
+            raw = ws.receive_bytes()
+            header_len = struct.unpack(">I", raw[:4])[0]
+            header = json.loads(raw[4 : 4 + header_len].decode("utf-8"))
+            jpeg = raw[4 + header_len :]
+            assert header["frame_id"] >= 1
+            assert header["active_tracks"] == 1
+            assert jpeg[:2] == b"\xff\xd8"
+
+        snap = client.get(f"/api/sources/{source_id}/snapshot")
+        assert snap.status_code == 200
+        assert snap.headers["content-type"] == "image/jpeg"
+
+        deleted = client.delete(f"/api/sources/{source_id}")
+        assert deleted.status_code == 204

@@ -1,0 +1,270 @@
+# GodsEyE — Project Decision & Architecture Log
+
+GodsEyE is a local-first, real-time AI video monitoring platform built to watch live cameras or video files and explain what is happening in plain English.
+It detects and tracks people and everyday objects frame by frame, draws live boxes on the video in your web browser, and logs every important event to a searchable history.
+Every few seconds, an AI vision model looks at the newest frame and writes a short description of the scene without ever slowing down the live video.
+You can turn specialized detection modules (like loitering or zone intrusion) on or off per camera and ask natural-language questions about past footage.
+Privacy comes first: GodsEyE never recognizes faces or identifies who someone is, and it never automatically calls external services or emergency numbers.
+
+---
+
+## Big decisions
+
+| Decision | Options considered | What we chose | Why |
+|---|---|---|---|
+| **Backend web framework** | Flask, Django, FastAPI | **FastAPI + Uvicorn** | FastAPI handles normal HTTP requests and live WebSocket video streams concurrently with modern Python type checks. |
+| **Video capture & frame buffering** | Queuing every frame in a list/queue vs. keeping only the newest frame | **1-slot overwrite buffer (`LatestSlot`) on a dedicated thread per camera** | If AI detection or the browser slows down, queues build up lag; overwriting stale frames keeps the display live. |
+| **Object detection & tracking** | YOLOv8/YOLO11 + ByteTrack, OpenCV Haar cascades, separate DeepSORT | **Ultralytics YOLO (`yolo11n`) + ByteTrack** | Runs at ~51 FPS on the GTX 1650 (4 GB VRAM) and assigns temporary integer IDs without needing heavy face/appearance networks. |
+| **Database & text search** | PostgreSQL, JSON files, SQLite + FTS5 | **SQLite (WAL mode) + FTS5** | Zero extra database server to install, handles concurrent reads/writes, and gives built-in fast full-text search for events and chat. |
+| **Live video streaming to browser** | Raw MJPEG only, WebRTC, WebSocket binary frames + MJPEG fallback | **WebSocket binary frames (`[header][JPEG]`) + MJPEG fallback** | Syncs detection metadata with each image frame over one connection and avoids browser limits on parallel MJPEG streams. |
+| **Vision-Language Model (VLM) setup** | Hardcoding one cloud API vs. local-only VLM vs. provider interface | **Swappable `VLMProvider` interface (Gemini default, Claude & local Qwen2.5-VL adapters)** | Lets us switch between cloud APIs and local models via `.env` config, and keeps the 4 GB GPU free for YOLO by using Gemini as default. |
+| **Frontend stack** | Next.js (SSR), plain HTML/JS, Vite + React + TypeScript + Tailwind CSS | **Vite + React + TypeScript + Tailwind CSS** | Lightweight single-page app with instant reload and clean TypeScript types, without server-side rendering overhead. |
+| **UI visual structure & palette** | Building a new layout from scratch vs. reusing Arch-Nemesis layout with green tokens | **Reuse Arch-Nemesis layout/spacing/animations + green CSS design tokens** | Preserves a proven control-room layout while swapping black/orange colors for accessible emerald/teal/lime green tokens. |
+| **Privacy & safety boundaries** | Face recognition, persistent person profiles, live alert webhooks | **Session-only ByteTrack IDs, COCO classes only, dry-run Triggers stub** | Prevents biometric surveillance and accidental automated actions while still proving the event-bus architecture. |
+
+---
+
+## Glossary
+
+- **API (Application Programming Interface):** A set of URLs (endpoints) that lets the frontend web page ask the Python backend for data or send commands.
+- **Async / Asynchronous programming:** A way for Python to wait on slow network calls (like asking an AI model) without freezing the rest of the server.
+- **ByteTrack:** A tracking algorithm that links detected boxes from one frame to the next so a person keeps the same temporary number (e.g., `#1`, `#2`) while on screen.
+- **COCO classes:** The 80 standard object labels (like `person`, `backpack`, `car`, `chair`) that YOLO knows out of the box—none of them are personal identities.
+- **CUDA:** NVIDIA technology that lets PyTorch and YOLO run math on the graphics card (GPU) instead of the main processor (CPU), making detection much faster.
+- **Design tokens:** Named CSS variables (like `--bg-canvas` or `--accent-primary`) that store colors and spacing in one place so the look can be changed easily.
+- **Event bus:** An internal message distributor that takes a new event (like "person entered") and passes copies to the database, live UI feed, and trigger previewer.
+- **FastAPI:** A fast Python web framework used to build APIs and WebSocket servers.
+- **FFmpeg:** A standard command-line media tool used to decode, convert, and inspect video files and streams.
+- **FP16 (`quantize=16`):** Half-precision (16-bit) floating-point math on a GPU; it uses less video memory and runs faster than standard 32-bit (FP32) math with minimal accuracy loss.
+- **Frame skip:** A setting (`frame_skip = N`) that runs AI detection every `N`th frame and reuses the latest boxes in between to save GPU/CPU work.
+- **FTS5 (Full-Text Search 5):** A built-in SQLite search index that finds words and phrases in logged events and descriptions in milliseconds.
+- **Latest-frame slot (`LatestSlot`):** A 1-item memory box that overwrites any unread older frame whenever a new frame arrives, guaranteeing zero video queue lag.
+- **MJPEG (Motion JPEG):** A simple video streaming format that sends a continuous sequence of JPEG images over HTTP, used here as a fallback if WebSockets fail.
+- **OpenCV (`cv2`):** A Python computer-vision library used to open webcams, RTSP streams, and video files, draw bounding boxes, and encode frames as JPEGs.
+- **Pytest:** A Python testing framework used to run automated checks on our code.
+- **PyTorch:** The deep-learning library that runs the YOLO neural network on CPU or CUDA GPU.
+- **React + Vite + TypeScript + Tailwind CSS:** Our frontend toolkit—React builds the UI components, TypeScript catches data bugs early, Vite bundles/serves the app fast, and Tailwind provides utility CSS classes.
+- **ROI (Region of Interest):** A user-drawn polygon zone on a camera view (stored as `0..1` coordinates) used by modules like zone intrusion.
+- **RTSP (Real Time Streaming Protocol):** A standard network protocol used by IP security cameras to stream live video.
+- **SQLite (WAL mode):** A single-file database stored locally in `data/`; Write-Ahead Logging (WAL) mode lets readers and writers work at the same time without locking up.
+- **Thread:** An independent worker path inside a program; each camera gets its own OS thread so reading one slow network stream never blocks another.
+- **Uvicorn:** The ASGI web server that runs our FastAPI Python application.
+- **Virtual environment (`venv`):** An isolated Python folder (`backend/.venv`) holding this project's exact packages without cluttering the system Python.
+- **VLM (Vision-Language Model):** An AI model (such as Gemini, Claude, or Qwen2.5-VL) that can look at an image and describe what is happening in plain English.
+- **VRAM (Video RAM):** Memory built into the graphics card (4 GB on the GTX 1650) used to hold AI models during inference.
+- **WebSocket:** A persistent two-way connection between the browser and the backend server used to push live video frames and events immediately.
+- **YOLO (You Only Look Once):** A fast neural-network object detector that finds bounding boxes and object classes in a single pass per frame.
+
+---
+
+## Change log
+
+### Entry 1 — The approved plan
+- **Date and time:** 2026-11-27 09:05 IST
+- **Milestone:** Planning (Pre-implementation)
+- **What changed:**
+  - Approved architecture, folder layout, tech stack, and milestone roadmap (no application files written in the planning step).
+- **How it works:**
+  - The project is split into two main folders inside `e:\GodsEye`: `backend/` (Python + FastAPI) and `frontend/` (React + Vite + TypeScript + Tailwind CSS), plus `data/` for local runtime files (SQLite database, thumbnails, sample videos) and `.env` for secret API keys.
+  - **Tech stack choices (one-line reason each):**
+    - *FastAPI + Uvicorn:* Native async HTTP and WebSocket support with automatic API typing.
+    - *OpenCV in dedicated threads (`LatestSlot`):* Captures webcam/RTSP/files with zero frame queuing and automatic RTSP reconnects.
+    - *Ultralytics YOLO (`yolo11n`) + ByteTrack:* Real-time detection and session-scoped tracking that fits in 4 GB VRAM and falls back to CPU.
+    - *SQLite (WAL mode) + FTS5:* Zero-setup local database with built-in full-text search.
+    - *WebSocket binary frames + MJPEG fallback:* Low-latency frame + metadata streaming without browser MJPEG connection limits.
+    - *Swappable `VLMProvider` (Gemini default, Claude & Qwen2.5-VL adapters):* Decouples AI scene descriptions from the live video path behind one config-driven interface.
+    - *Vite + React + TypeScript + Tailwind CSS:* Fast local single-page app without Next.js SSR overhead.
+  - **Seven milestones built in three batches:**
+    - *Batch 1:* `(a)` Capture + detection overlay in the browser, `(b)` Event engine + SQLite log, `(c)` Non-blocking VLM scene descriptions.
+    - *Batch 2:* `(d)` Full 6-page UI (matching Arch-Nemesis layout with green design tokens), `(e)` Common detection module system + 3 example modules (`person_counter`, `loitering`, `zone_intrusion`).
+    - *Batch 3:* `(f)` "Ask the video" retrieval-grounded chat, `(g)` Polish, full test suite, and `README.md`.
+- **Why we did it this way:**
+  - Separating capture, perception, storage, and VLM inference ensures slow AI calls never stall live video, and building in three batches lets us test each layer before adding UI complexity.
+- **What we tried or rejected, and why:**
+  - *Next.js:* Rejected because a local real-time control-room dashboard does not need server-side rendering, and Vite gives a simpler, faster dev loop.
+  - *PostgreSQL / external search engine:* Rejected to avoid requiring users to install and run separate database services.
+  - *Frame queues between threads:* Rejected because any slow consumer would cause growing video delay instead of staying real-time.
+- **How I can check that it works:**
+  - Each milestone in the roadmap has its own concrete acceptance test (from live browser overlays and 500 ms slow-consumer frame-drop checks in `(a)` through `pytest` and `npm run build` in `(g)`).
+
+### Entry 2 — The privacy decisions
+- **Date and time:** 2026-11-27 09:05 IST
+- **Milestone:** Planning (Privacy & Safety Rules)
+- **What changed:**
+  - Locked in non-negotiable privacy and safety rules across backend perception, VLM prompts, database schema, and the future Triggers layer.
+- **How it works:**
+  - **No face recognition or identity tracking:** YOLO only predicts standard COCO object classes (`person`, `backpack`, `car`, etc.). ByteTrack assigns temporary integer IDs (`#1`, `#2`) that exist only for the current stream session and reset when a stream stops or restarts. No face embeddings, biometric tables, or cross-session person profiles are ever created.
+  - **AI uncertainty labeling:** Every VLM scene description and "Ask the video" chat answer carries `is_ai_generated: true` and a visible disclaimer stating that AI descriptions may be wrong.
+  - **Auditability & safe Triggers stub:** Every logged event stores an exact UTC timestamp and numeric confidence score. The Triggers layer is designed only as a data model, an empty "Coming Soon" page, and a dry-run `EventBus` subscriber—it never sends real webhooks, emails, or emergency-service calls.
+- **Why we did it this way:**
+  - Keeps GodsEyE safe for local monitoring without turning it into a biometric surveillance tool or risking false-positive automated emergency alerts.
+- **What we tried or rejected, and why:**
+  - *ReID / face-embedding trackers:* Rejected explicitly to avoid storing or matching human biometric identities.
+  - *Live outbound trigger actions:* Rejected for now so no unverified event can trigger external side effects.
+- **How I can check that it works:**
+  - Inspect `backend/app/perception/detector.py` (uses only COCO classes and per-source `BYTETracker`), verify no face-recognition models exist in `requirements.txt`, and confirm later in Milestone `(b)/(d)` that `Triggers` only logs dry-run matches.
+
+### Entry 3 — Setup: system tools, GPU verification, packages, and skills
+- **Date and time:** 2026-11-27 09:36 IST
+- **Milestone:** Setup
+- **What changed:**
+  - Verified existing system tools (`Python 3.12.1`, `Node.js v22.23.2`, `npm 10.9.8`, `git 2.46.1.windows.1`) and GPU (`NVIDIA GeForce GTX 1650`, Driver `610.91`, CUDA `13.3`).
+  - Installed `Gyan.FFmpeg` (`9.1`) via `winget`.
+  - Created `backend/.venv` and installed PyTorch CUDA (`torch 2.6.0+cu124`, `torchvision 0.21.0+cu124`) plus backend dependencies (`fastapi 0.165.0`, `uvicorn 0.54.0`, `pydantic 2.14.4`, `pydantic-settings 2.16.3`, `opencv-python-headless 4.14.0.94`, `opencv-python 5.1.0.95`, `ultralytics 8.4.220`, `lap 0.5.14`, `numpy 2.5.4`, `httpx 0.29.0`, `pytest 8.4.2`).
+  - Installed frontend dependencies in `frontend/node_modules` (`react 19.3.1`, `react-dom 19.3.1`, `vite 6.4.6`, `typescript 5.9.3`, `tailwindcss 4.3.5`, `@tailwindcss/vite 4.3.5`, `@vitejs/plugin-react 4.7.0`, `@types/react 19.3.3`, `@types/react-dom 19.3.0`).
+  - Searched the Antigravity Marketplace for relevant skills/plugins and recorded available built-in tools (`browser` subagent, `research` subagent, `generative_ui`) plus optional marketplace plugins (`Chrome DevTools` and `Gemini API`) for user-approved installation from cards.
+  - Created `e:\GodsEye\decision.md`.
+- **How it works:**
+  - `backend/.venv` isolates all Python AI/server libraries so they never conflict with global Python packages. PyTorch `cu124` connects directly to the GTX 1650 GPU for fast YOLO inference.
+  - `frontend/node_modules` holds the React + Vite + Tailwind toolchain used to compile and serve the browser UI.
+  - `FFmpeg` provides system-level video codec/inspection support alongside OpenCV.
+  - Antigravity's built-in `browser` subagent drives Chrome via DevTools for UI testing, while marketplace plugins like `Chrome DevTools` and `Gemini API` can be added with one click from their marketplace cards if desired.
+- **Why we did it this way:**
+  - Using `python -m venv` inside `backend/.venv` and `npm` inside `frontend/` keeps everything self-contained inside `e:\GodsEye`, and installing CUDA `cu124` PyTorch avoids slow CPU-only inference.
+- **What we tried or rejected, and why:**
+  - *`pnpm`:* Not installed on this machine, so we used `npm 10.9.8` which is already present.
+  - *Installing marketplace plugins directly via CLI:* Antigravity marketplace plugins are added by the user via marketplace cards rather than auto-installed by the agent, so we surfaced the matching cards instead.
+- **How I can check that it works:**
+  - Run `nvidia-smi`, `ffmpeg -version`, `e:\GodsEye\backend\.venv\Scripts\python.exe -c "import torch; print(torch.cuda.is_available())"`, and `npm --prefix e:\GodsEye\frontend list --depth=0` to verify every tool and package is present.
+
+### Entry 4 — Milestone (a): Capture, YOLO + ByteTrack detection, and live browser streaming
+- **Date and time:** 2026-11-27 09:28 IST
+- **Milestone:** Milestone (a) — Capture + Detection Overlay
+- **What changed:**
+  - Created `.gitignore`, `.env.example`, `backend/pyproject.toml`, `backend/requirements.txt`.
+  - Created backend code: `backend/app/config.py`, `backend/app/main.py`, `backend/app/capture/base.py`, `backend/app/capture/worker.py`, `backend/app/capture/manager.py`, `backend/app/perception/detector.py`, `backend/app/perception/overlay.py`, `backend/app/perception/pipeline.py`, `backend/app/api/routes_health.py`, `backend/app/api/routes_sources.py`, `backend/app/api/routes_streams.py`, and `backend/tests/test_milestone_a.py`.
+  - Created minimal neutral frontend: `frontend/package.json`, `frontend/tsconfig.json`, `frontend/vite.config.ts`, `frontend/index.html`, `frontend/src/index.css`, `frontend/src/types/api.ts`, `frontend/src/api/client.ts`, `frontend/src/components/monitor/LiveVideoViewer.tsx`, `frontend/src/pages/LiveMonitorPage.tsx`, `frontend/src/App.tsx`, `frontend/src/main.tsx`.
+- **How it works:**
+  - Every video source gets a `CaptureWorker` running on its own background thread. It reads frames from a webcam, RTSP camera, or video file (paced to the file's real FPS with optional looping) and writes into a 1-slot `LatestSlot` container. If a new frame arrives before the old one is processed, the old frame is overwritten and counted as dropped.
+  - A `PerceptionPipeline` thread reads the newest frame from `LatestSlot`, runs YOLO (`yolo11n.pt`) every `frame_skip` frames, updates that source's ByteTrack tracker to keep persistent session-only integer track IDs, draws bounding boxes + IDs + FPS HUD onto a copy of the frame (`overlay.py`), encodes it to JPEG, and writes it into a second 1-slot `LatestSlot`.
+  - FastAPI serves `/api/health`, source CRUD/control under `/api/sources`, live WebSocket binary frames at `/ws/sources/{source_id}/stream`, MJPEG fallback at `/api/sources/{source_id}/stream.mjpg`, and single snapshots at `/api/sources/{source_id}/snapshot`.
+  - The React viewer decodes WebSocket binary frames (`[4-byte header length][JSON metadata][JPEG bytes]`) and renders them live, falling back to MJPEG automatically if the WebSocket fails twice.
+- **Why we did it this way (including deviations from the plan):**
+  - *Shared YOLO model + separate `BYTETracker` per source:* Instead of calling `model.track(persist=True)` directly on one shared YOLO object (which would mix tracker IDs across different cameras), we share one locked YOLO predictor in GPU memory and give each source its own `BYTETracker` instance. This prevents ID collisions without loading duplicate model weights into the 4 GB GPU.
+  - *`quantize=16` instead of `half=True`:* Ultralytics `8.4.220` deprecated `half=True` on `predict()` and warned on every frame, so `detector.py` passes `quantize=16` on CUDA (FP16) and `quantize=32` on CPU (FP32).
+  - *`YOLO_CONFIG_DIR` inside `data/.ultralytics`:* Ultralytics defaults to writing settings under Windows `AppData\Roaming`, which failed in restricted environments; pinning `YOLO_CONFIG_DIR` to `data/.ultralytics` keeps all config inside `e:\GodsEye`.
+  - *WebSocket disconnect watcher task:* `routes_streams.py` runs a concurrent task listening to `websocket.receive()` alongside frame sending so client disconnects stop the stream loop immediately instead of hanging while waiting on `LatestSlot`.
+- **What we tried or rejected, and why:**
+  - *Single `model.track(persist=True)` across sources:* Rejected because tracker state would collide across multiple streams.
+  - *Sending JSON and JPEG as two separate WebSocket messages:* Rejected because a frame and its metadata could get out of sync; packing `[headerLen][JSON][JPEG]` into one binary message keeps them atomic.
+- **How I can check that it works:**
+  - Start backend + frontend, open `http://127.0.0.1:5173`, add a source, and run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` inside `backend/`.
+
+### Entry 5 — Step 0A & 0B: Environment file (`backend/.env`) and headless OpenCV cleanup
+- **Date and time:** 2026-11-27 09:46 IST
+- **Milestone:** Setup / Milestone (a) cleanup
+- **What changed:**
+  - Created `e:\GodsEye\backend\.env` with empty `GEMINI_API_KEY=` and `GEMINI_MODEL=`.
+  - Updated `.gitignore` to list `backend/.env` explicitly alongside `.env`.
+  - Updated `backend/app/config.py` so `Settings` loads `backend/.env` (`ENV_FILE_PATH`) and accepts unprefixed `GEMINI_API_KEY` and `GEMINI_MODEL` plus Milestone (b)/(c) config defaults.
+  - Uninstalled `opencv-python`, forced a clean reinstall of `opencv-python-headless` (`5.1.0.95`), updated `backend/requirements.txt`, and re-ran all 5 Milestone (a) tests (`4 passed` sandboxed, `1 passed` WebSocket integration test).
+- **How it works:**
+  - `backend/app/config.py` points Pydantic `BaseSettings` directly at `backend/.env` and also provides `read_backend_env_values()` so secret API keys are read directly from `.env` without printing them to logs or committing them to Git.
+  - Removing `opencv-python` (which ships GUI window dependencies) and keeping only `opencv-python-headless` avoids conflicting `cv2` DLL/package installations on servers.
+- **Why we did it this way:**
+  - Earlier `config.py` pointed to repo-root `.env` instead of `backend/.env`, and `ultralytics` had pulled in `opencv-python` on top of `opencv-python-headless`. Fixing both now prevents import conflicts and ensures Gemini keys in `backend/.env` are picked up cleanly.
+- **What we tried or rejected, and why:**
+  - *Leaving both `opencv-python` and `opencv-python-headless` installed:* Rejected because having two packages provide `cv2` causes unpredictable overwrites during upgrades.
+- **How I can check that it works:**
+  - Confirm `e:\GodsEye\backend\.env` exists and is ignored by `git status`, run `e:\GodsEye\backend\.venv\Scripts\python.exe -c "import cv2; print(cv2.__version__)"`, and run `pytest -v` in `backend/`.
+
+### Entry 6 — Step 1: Real stock video (`data/sample_videos/test.mp4`)
+- **Date and time:** 2026-11-27 09:48 IST
+- **Milestone:** Step 1 (Media setup for Milestone A live tests)
+- **What changed:**
+  - Downloaded `people-detection.mp4` from `https://github.com/intel-iot-devkit/sample-videos/raw/master/people-detection.mp4` and transcoded it with `ffmpeg` to `e:\GodsEye\data\sample_videos\test.mp4`.
+- **How it works:**
+  - `test.mp4` is a fixed-camera clip of multiple people walking and crossing paths, re-encoded to standard H.264 (`libx264`, `yuv420p`, `+faststart`, `768×432`, `12 fps`, `30.0s` max, no audio) and verified with `ffprobe`.
+  - License: **Creative Commons Attribution 4.0 International (CC-BY-4.0)** from `intel-iot-devkit/sample-videos`.
+- **Why we did it this way:**
+  - A fixed-camera clip with multiple crossing pedestrians lets us test ByteTrack track-ID persistence and entry/exit/stationary events on real footage rather than synthetic boxes.
+- **What we tried or rejected, and why:**
+  - *Using raw un-transcoded footage directly:* Rejected because stripping audio, capping to 30 seconds, and ensuring H.264 `yuv420p` with `+faststart` guarantees reliable seeking and looping in OpenCV.
+- **How I can check that it works:**
+  - Check `data/sample_videos/test.mp4` exists and run `ffprobe` on it.
+
+### Entry 7 — Step 2: Live Milestone (a) browser & 30-second verification on `test.mp4`
+- **Date and time:** 2026-11-27 09:57 IST
+- **Milestone:** Milestone (a) live verification (Step 2)
+- **What changed:**
+  - Verified the live pipeline on `data/sample_videos/test.mp4` in Chromium and saved `data/test_outputs/milestone_a_browser.png`.
+- **How it works:**
+  - `test.mp4` (`12 fps`, `30.0s`) looped through `CaptureWorker` -> `PerceptionPipeline` (`yolo11n.pt` + ByteTrack on GTX 1650 FP16) -> WebSocket binary frames -> React `LiveVideoViewer`.
+  - Over a 30.0-second live capture (`362` frames received), measured average capture FPS was `12.28` and average detection FPS was `12.41` (matching the 12 FPS video cadence), with `9` distinct track IDs (`[3, 4, 5, 6, 7, 8, 10, 13, 14]`) and `0` abrupt nearby ID switches detected.
+- **Why we did it this way:**
+  - Antigravity's `browser` subagent could not attach to host Chrome (`DevToolsActivePort` missing because remote debugging was not turned on in Chrome), so we verified the real React app inside headless Chromium via Playwright kept inside `e:\GodsEye\data\.pw-browsers`.
+- **What we tried or rejected, and why:**
+  - *Changing host Chrome flags outside `e:\GodsEye`:* Rejected to follow the rule against touching files or browser settings outside `e:\GodsEye`.
+- **How I can check that it works:**
+  - Open `data/test_outputs/milestone_a_browser.png` to inspect the bounding boxes, track IDs, and FPS HUD directly.
+
+### Entry 8 — Milestone (b): Event engine, async EventBus, SQLite WAL + FTS5 log, and retention cleaner
+- **Date and time:** 2026-11-27 10:01 IST
+- **Milestone:** Milestone (b) — Event Engine + SQLite Log
+- **What changed:**
+  - Created database & persistence layer: `backend/app/db/__init__.py`, `backend/app/db/models.py`, `backend/app/db/database.py`, `backend/app/db/repositories.py`.
+  - Created event engine & bus: `backend/app/events/__init__.py`, `backend/app/events/engine.py`, `backend/app/events/bus.py`.
+  - Created event/media endpoints & wired pipeline: `backend/app/api/routes_events.py`, updated `backend/app/api/routes_sources.py`, `backend/app/capture/manager.py`, `backend/app/perception/pipeline.py`, `backend/app/main.py`, and added tests in `backend/tests/test_milestones_b_c.py` (plus isolated DB patching in `backend/tests/test_milestone_a.py`).
+- **How it works:**
+  - `EventEngine` inspects each source's ByteTrack boxes frame by frame. When a track stays visible for 2 detections it emits `entered`; when a confirmed track disappears beyond a 1.5-second grace period it emits `left`; whenever confirmed person/object counts shift it emits `count_changed`; and when an object's box overlaps its anchor box (`IoU >= 0.85`) for `stationary_seconds` (10s default) it emits `object_stationary` once per stationary episode.
+  - `PerceptionPipeline` drops candidate events onto a bounded async `EventBus` via `publish_threadsafe()` so capture/YOLO threads never wait on disk or network I/O.
+  - The `EventBus` subscriber saves a JPEG thumbnail to `data/thumbnails/ev_<id>.jpg`, writes the event into SQLite (`events` + `events_fts` full-text index) in WAL mode, and pushes it live over `WS /ws/feed`.
+  - `GodsEyeRepository.run_retention_purge()` deletes expired events, descriptions, FTS entries, and thumbnail files older than `retention_days` (default 7) or whenever total storage exceeds `max_storage_mb` (default 512 MB).
+- **Why we did it this way:**
+  - Putting SQLite writes and JPEG file saves behind `EventBus` keeps video capture running smoothly at full FPS even under heavy event bursts, and SQLite WAL mode + FTS5 avoids needing any external database server.
+- **What we tried or rejected, and why:**
+  - *Writing to SQLite directly inside the perception thread:* Rejected because disk fsync latency could stall frame capture.
+  - *SQLite FTS5 external-content triggers with UUID keys:* Rejected in favor of explicit transactional inserts/deletes into `events_fts` and `descriptions_fts`, which avoids `rowid` mismatch bugs when purging rows.
+- **How I can check that it works:**
+  - Run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` in `backend/` and inspect `GET /api/events?q=person` and `WS /ws/feed`.
+
+### Entry 9 — Milestone (c): VLM provider interface, adapters, and non-blocking VLMWorker
+- **Date and time:** 2026-11-27 10:01 IST
+- **Milestone:** Milestone (c) — VLM Scene Descriptions
+- **What changed:**
+  - Installed `aiosqlite 0.22.1`, `google-genai 3.6.1`, `anthropic 2.14.0` (and `playwright 1.65.2` for local browser testing) and updated `backend/requirements.txt` and `backend/pyproject.toml`.
+  - Created VLM layer: `backend/app/vlm/__init__.py`, `backend/app/vlm/base.py`, `backend/app/vlm/worker.py`, `backend/app/vlm/providers/__init__.py`, `backend/app/vlm/providers/factory.py`, `backend/app/vlm/providers/gemini.py`, `backend/app/vlm/providers/claude.py`, `backend/app/vlm/providers/qwen_local.py`.
+  - Updated `backend/app/capture/base.py`, `backend/app/api/routes_health.py`, and `backend/app/main.py` to expose dynamic VLM readiness on `/api/health` and run `VLMWorker` in the background.
+- **How it works:**
+  - `VLMProvider` defines one common async interface (`describe_scene` and `health_check`) implemented by `GeminiVLMProvider`, `ClaudeVLMProvider`, and `QwenLocalVLMProvider` (OpenAI-compatible Ollama/vLLM endpoint).
+  - `VLMWorker` wakes up roughly every 2 seconds (`vlm_interval_sec`) or immediately when an `entered`, `left`, or `object_stationary` event arrives. It reads only the newest annotated frame and detector summary, sends it to the active provider asynchronously, saves the description with `is_ai_generated: true` and the disclaimer in `descriptions` + `descriptions_fts`, and pushes it to `WS /ws/feed`.
+  - `GeminiVLMProvider` reads `GEMINI_API_KEY` and `GEMINI_MODEL` dynamically from `backend/.env` without logging keys; if the key is empty, `/api/health` reports `vlm_status: "unhealthy"` while live video continues unaffected.
+- **Why we did it this way:**
+  - Running VLM calls on an independent async task reading only the newest frame slot guarantees that even a 5-second or failing API call cannot stall video streaming.
+- **What we tried or rejected, and why:**
+  - *Passing every captured frame to the VLM or waiting for VLM replies in the pipeline thread:* Rejected because VLM latency (0.5–5+ seconds) would immediately freeze the live stream and hit API rate limits.
+- **How I can check that it works:**
+  - Check `GET /api/health` (`vlm_status`), listen to `WS /ws/feed` for `kind: "description"` messages, and inspect `GET /api/descriptions`.
+
+### Entry 10 — Step 5: End-to-end verification of Milestones (b) and (c)
+- **Date and time:** 2026-11-27 10:13 IST
+- **Milestone:** Verification (Step 5)
+- **What changed:**
+  - Ran the full `pytest` suite (`8 passed`) and live Step 5 verification suite against `data/sample_videos/test.mp4` (no source files changed during verification).
+- **How it works:**
+  - **Test 1 (`test.mp4` events + FTS5 + thumbnails):** `WS /ws/feed` streamed `7` live events (`entered`: 2, `count_changed`: 4, `left`: 1); `GET /api/events` returned `9` persisted events (`entered`: 3, `count_changed`: 5, `left`: 1, sample confidence `0.8623`); `GET /api/events?q=person` matched `9` rows via FTS5; `5` sampled thumbnails returned valid JPEGs over `/api/media/...`.
+  - **Test 2 (`object_stationary` + retention purge):** `test_event_engine_stationary_and_lifecycle` and `test_sqlite_wal_schema_and_fts5_and_retention` verified SQLite WAL mode, all 8 schema tables, single-shot `object_stationary` triggering, and retention purging of expired events, descriptions, FTS rows, and JPEG thumbnails.
+  - **Test 3 (Mocked 5-second VLM non-blocking check):** Streaming `test.mp4` (12 FPS clip) measured `12.15 FPS` without VLM and `11.8 FPS` while a mocked 5-second `VLMProvider` ran in the background without stalling video frames.
+  - **Test 4 (Real Gemini API check):** Re-read `backend/.env`; `GEMINI_API_KEY` was still empty, so real Gemini model selection and live description latency remain pending until a key is pasted.
+  - **Test 5 (Blank-key unhealthy check):** With `GEMINI_API_KEY=` blanked in `backend/.env` during live streaming, `GET /api/health` reported `vlm_status: "unhealthy"` while `WS /ws/sources/{id}/stream` continued delivering frames cleanly (`10/10` sampled frames received), and `backend/.env` was restored afterward.
+- **Why we did it this way:**
+  - Running automated unit tests together with live HTTP/WebSocket verification on `test.mp4` confirms that database writes, JPEG saving, and slow VLM calls stay completely decoupled from frame streaming.
+- **What we tried or rejected, and why:**
+  - *Hardcoding a Gemini Flash model name in advance:* Deferred until `GEMINI_API_KEY` is present so `client.models.list()` can select the newest Flash-class model available to your key.
+- **How I can check that it works:**
+  - Paste a valid key into `GEMINI_API_KEY=` inside `e:\GodsEye\backend\.env` and run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` inside `backend/`.
+
+### Entry 11 — Step 0A: Git repository initialization, `.gitignore`, and private GitHub remote
+- **Date and time:** 2026-11-27 10:21 IST
+- **Milestone:** Step 0A — Git & GitHub Check
+- **What changed:**
+  - Updated `.gitignore` to ignore `reference/` alongside `.env`, `backend/.env`, `backend/.venv/`, `frontend/node_modules/`, `data/`, and model weights (`*.pt`).
+  - Initialized local Git repository on branch `main`, verified zero secrets are staged, created private GitHub repository `DeHoxX/GodsEye`, and pushed the initial commit of all prior work to `origin main`.
+- **How it works:**
+  - Every step from here onward updates `decision.md`, verifies no `.env` or secret key value is staged, commits with the step name, and pushes to `origin main`.
+- **Why we did it this way:**
+  - Keeping `reference/`, `.env`, `backend/.env`, large model weights, and runtime media/DB files ignored prevents accidental secret leaks or bloated commits while giving full version history on GitHub.
+- **What we tried or rejected, and why:**
+  - *Public repository:* Rejected in favor of `--private` as requested.
+- **How I can check that it works:**
+  - Run `git status`, `git remote -v`, `git log --oneline`, and `gh repo view` inside `e:\GodsEye`.
