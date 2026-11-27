@@ -131,7 +131,6 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
     }
 
     let cancelled = false;
-    let pendingHeader: StreamFrameHeader | null = null;
     const ws = new WebSocket(buildStreamWsUrl(selectedSource.id));
     ws.binaryType = "arraybuffer";
 
@@ -145,14 +144,26 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
       if (!cancelled) setWsConnected(false);
     };
     ws.onmessage = async (event) => {
-      if (cancelled) return;
-      if (typeof event.data === "string") {
-        pendingHeader = JSON.parse(event.data) as StreamFrameHeader;
-        setLatestHeader(pendingHeader);
+      if (cancelled || !(event.data instanceof ArrayBuffer)) return;
+      const buf = event.data;
+      if (buf.byteLength < 4) return;
+
+      const view = new DataView(buf);
+      const headerLen = view.getUint32(0, false);
+      if (buf.byteLength < 4 + headerLen) return;
+
+      try {
+        const headerBytes = new Uint8Array(buf, 4, headerLen);
+        const parsedHeader = JSON.parse(
+          new TextDecoder().decode(headerBytes),
+        ) as StreamFrameHeader;
+        setLatestHeader(parsedHeader);
+      } catch {
         return;
       }
 
-      const blob = new Blob([event.data as ArrayBuffer], { type: "image/jpeg" });
+      const jpegSlice = new Uint8Array(buf, 4 + headerLen);
+      const blob = new Blob([jpegSlice], { type: "image/jpeg" });
       try {
         const bitmap = await createImageBitmap(blob);
         const canvas = canvasRef.current;
@@ -495,7 +506,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                     className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 transition-colors hover:border-[var(--accent-primary)]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge tone={ev.module_id === "core" ? "surface" : "lime"}>
+                      <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
                         {ev.event_type}
                       </Badge>
                       <span className="font-mono text-[10px] text-[var(--text-secondary)]">

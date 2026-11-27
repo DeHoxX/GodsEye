@@ -359,3 +359,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
   - *Querying SQLite inside the perception thread per frame:* Rejected to avoid lock contention and ensure frame processing never blocks on disk I/O.
 - **How I can check that it works:**
   - Run `pytest -v` in `backend/` and open `/modules` in the UI to toggle modules and draw a `zone_intrusion` polygon.
+
+### Entry 17 — Step 4: Full Milestone (d) and (e) end-to-end verification
+- **Date and time:** 2026-11-27 11:06 IST
+- **Milestone:** Step 4 — Verification (Milestones d & e)
+- **What changed:**
+  - Fixed a WebSocket binary framing mismatch discovered during browser verification (`frontend/src/pages/LiveMonitorPage.tsx` now unpacks `[4B big-endian length][UTF-8 JSON header][JPEG bytes]` matching `/ws/sources/{id}/stream`), aligned `EventsSearchPage.tsx` and `LiveMonitorPage.tsx` module badge/filter values with `core.event_engine`, and removed a stray reference word inside `frontend/src/styles/tokens.css` comments.
+- **How it works (Verification Results):**
+  - **Test 1 (Two simultaneous sources — module isolation & JPEG thumbnails):** Ran `Camera A (Loiter + Zone)` with `loitering` (`1.2s`) + `zone_intrusion` enabled alongside `Camera B (No Modules)` with zero modules on `test.mp4`. Source A emitted `10` total events including `6` module events (`loitering_detected`, `zone_intrusion`) with `5/5` valid JPEG thumbnails (`HTTP 200`, `FF D8` header, ~37–39 KB); Source B emitted `4` core rule events (`core.event_engine`) and `0` module events.
+  - **Test 2 (`pytest -v`):** `14 passed in 19.19s` across `test_milestone_a.py`, `test_milestones_b_c.py`, and `test_modules_e.py`.
+  - **Test 3 (Frontend TypeScript & production build):** `npx tsc --noEmit` and `npm run build` (`tsc -b && vite build`) exited `0` (`6.61s`, `0` errors).
+  - **Test 4 (Playwright 6-page visual & console check):** Rendered all 6 pages (`/` Live Monitor, `/sources`, `/modules`, `/events`, `/triggers`, `/settings`) at `1440x900` against live FastAPI + Vite servers, saved screenshots to `data/test_outputs/page_01_*.png` through `page_06_*.png`, verified live WebSocket video canvas rendering, lime ROI overlay, masked RTSP credentials (`rtsp://***:****@192.168.10.25:554/stream1`), real Gemini scene narration with AI disclaimer, and `0` browser console/page errors.
+  - **Test 5 (WCAG AA contrast & zero-black/zero-orange palette audit):** Checked 14 foreground/background text pairs (`min ratio 7.55:1`, max `18.17:1`, `all_aa_pass: true`, minimum threshold `4.5:1`) and verified `0` forbidden black/charcoal/neutral/gray/orange classes or hex codes in active frontend source files.
+  - **Test 6 (Two-source concurrent FPS):** Steady-state averages on GPU (`NVIDIA GeForce GTX 1650`, `yolo11n.pt`, FP16) measured `12.19` capture / `12.14` detection FPS on Source A and `12.31` capture / `11.93` detection FPS on Source B while streaming the 12.0 FPS clip simultaneously.
+- **Why we did it this way:**
+  - Visually inspecting Playwright screenshots of live running servers surfaced the WebSocket `[4B][JSON][JPEG]` framing bug immediately before commit.
+- **What we tried or rejected, and why:**
+  - *Mocking the backend during Step 4 UI verification:* Rejected in favor of running the full live FastAPI + CUDA YOLO + Gemini stack alongside Vite dev + Chromium.
+- **How I can check that it works:**
+  - Inspect `data/test_outputs/page_01_live_monitor.png` through `page_06_settings.png`, run `pytest -v` in `backend/`, and run `npm run build` in `frontend/`.

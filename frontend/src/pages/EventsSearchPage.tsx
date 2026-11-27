@@ -139,7 +139,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
               className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono text-xs text-[var(--text-primary)]"
             >
               <option value="">All Modules</option>
-              <option value="core">core</option>
+              <option value="core.event_engine">core.event_engine</option>
               <option value="person_counter">person_counter</option>
               <option value="loitering">loitering</option>
               <option value="zone_intrusion">zone_intrusion</option>
@@ -206,7 +206,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources }) =
               <Card key={ev.id} interactive className="flex flex-col justify-between p-4">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <Badge tone={ev.module_id === "core" ? "surface" : "lime"}>
+                    <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
                       {ev.event_type}
                     </Badge>
                     <span className="font-mono text-[10px] text-[var(--text-secondary)]">
