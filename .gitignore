@@ -14,15 +14,7 @@ frontend/.vite/
 reference/
 .env
 backend/.env
-data/*.db*
-data/thumbnails/
-data/clips/
-data/.ultralytics/
-data/.pw-browsers/
-data/test_outputs/
-data/sample_videos/*.mp4
-data/sample_videos/*.avi
-data/sample_videos/*.mkv
 *.pt
 *.onnx
 *.log
+data/

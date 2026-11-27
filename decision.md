@@ -59,6 +59,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 21 — Step 5: `.gitignore` fixed to ignore `data/`; Batch 3 live evidence run
+- **Date and time:** 2026-11-27 12:24 IST
+- **Milestone:** Step 5 — `.gitignore` cleanup and Batch 3 evidence collection
+- **What changed:**
+  - Removed the ineffective last line `backend\.env` (Windows backslash form has no effect on Git's forward-slash pattern matching) and all per-subdirectory `data/...` exemption lines from `.gitignore`.
+  - Added one clean `data/` line at the end, which causes Git to ignore the entire runtime data directory (thumbnails, `.ultralytics` cache, `.pw-browsers`, test outputs, SQLite database files, and sample video files) in a single rule, consistent with the intent since Entry 11.
+- **How it works:**
+  - The old `.gitignore` had partial coverage: `data/*.db*`, `data/thumbnails/`, `data/clips/`, `data/.ultralytics/`, `data/.pw-browsers/`, `data/test_outputs/`, and `data/sample_videos/*.mp4`. Adding `data/` replaces all of those with one rule and also silences the `data/` untracked-files warning in `git status`.
+  - `git ls-files | Select-String "\.env$|\.db$|^data/"` returned no output, confirming no tracked secrets or data files remain in the index.
+- **Why we did it this way:**
+  - The old backslash entry `backend\.env` did nothing (Git reads forward-slash paths on Windows); the per-path `data/...` lines left `data/fresh_clone_test/`, `data/scratch/`, and future subdirectories unprotected. A single `data/` line is correct, minimal, and future-proof.
+- **What we tried or rejected, and why:**
+  - *Keeping the per-path `data/...` exemptions and adding more:* Rejected because it requires updating `.gitignore` every time a new subdirectory is added under `data/`.
+- **How I can check that it works:**
+  - Run `git status` and confirm `data/` is no longer shown as untracked. Run `git ls-files | Select-String "\.env$|\.db$|^data/"` and confirm it returns nothing.
+
 ### Entry 1 — The approved plan
 - **Date and time:** 2026-11-27 09:05 IST
 - **Milestone:** Planning (Pre-implementation)
