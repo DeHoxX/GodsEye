@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 import re
@@ -331,8 +332,10 @@ def enforce_grounding(
 def build_deterministic_fallback(
     context_items: list[ChatContextItem],
     specific_terms: list[str],
+    *,
+    degraded: bool = False,
 ) -> ChatAskResponse:
-    """Build a deterministic, non-AI response from retrieved events when LLM citations stay empty."""
+    """Build a deterministic, non-AI response from retrieved events when LLM citations stay empty or fail."""
     matched = (
         [item for item in context_items if _item_matches_terms(item, specific_terms)]
         if specific_terms
@@ -380,7 +383,12 @@ def build_deterministic_fallback(
         answer=answer,
         citations=citations,
         is_ai_generated=False,
-        disclaimer="Deterministic summary built from recorded event logs (no AI generation).",
+        degraded=degraded,
+        disclaimer=(
+            "Generated from recorded events (AI unavailable)."
+            if degraded
+            else "Deterministic summary built from recorded event logs (no AI generation)."
+        ),
     )
 
 
@@ -507,14 +515,31 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
             detail=f"VLM provider unavailable: {health.detail}",
         )
 
+    raw_qa = None
     try:
-        raw_qa = await vlm_worker.provider.answer_query(question, context_slice)
-    except Exception as exc:
-        logger.warning("Ask-the-video provider failure: %s: %s", type(exc).__name__, exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"VLM query failed ({type(exc).__name__}).",
-        ) from exc
+        raw_qa = await asyncio.wait_for(
+            vlm_worker.provider.answer_query(question, context_slice),
+            timeout=20.0,
+        )
+    except Exception as first_exc:
+        logger.warning(
+            "Ask-the-video provider failure (%s: %s); retrying once after 1 s.",
+            type(first_exc).__name__,
+            first_exc,
+        )
+        await asyncio.sleep(1.0)
+        try:
+            raw_qa = await asyncio.wait_for(
+                vlm_worker.provider.answer_query(question, context_slice),
+                timeout=20.0,
+            )
+        except Exception as retry_exc:
+            logger.warning(
+                "Ask-the-video retry failed (%s: %s); returning degraded deterministic fallback.",
+                type(retry_exc).__name__,
+                retry_exc,
+            )
+            return build_deterministic_fallback(context_slice, specific_terms, degraded=True)
 
     verified_answer, verified_citations = enforce_grounding(
         raw_qa.answer,

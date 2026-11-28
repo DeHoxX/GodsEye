@@ -228,17 +228,81 @@ def test_chat_grounding_mixed_ids_and_unhealthy_provider(tmp_path: Path, monkeyp
             assert "person" in b2["answer"].lower()
             assert "#1" in b2["answer"]
 
-        # 4. Provider failure when evidence matches returns clean 503
-        app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(raise_on_qa=True))
-        with TestClient(app) as client:
-            r4 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
-            assert r4.status_code == 503
-
         # 5. Unhealthy provider returns clean 503
         app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(healthy=False))
         with TestClient(app) as client:
             r5 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
             assert r5.status_code == 503
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_llm_failure_with_evidence_returns_deterministic_answer(tmp_path: Path, monkeypatch) -> None:
+    from google.genai import errors as genai_errors
+    from app.api import routes_chat
+
+    sleep_delays: list[float] = []
+
+    async def _fast_sleep(delay: float) -> None:
+        sleep_delays.append(delay)
+
+    monkeypatch.setattr(routes_chat.asyncio, "sleep", _fast_sleep)
+
+    class _ServerErrorVLM(_GroundedMockVLM):
+        def __init__(self, fail_mode: str = "503") -> None:
+            super().__init__()
+            self.fail_mode = fail_mode
+
+        async def answer_query(
+            self,
+            question: str,
+            context_items: list[ChatContextItem],
+            *,
+            strict_retry: bool = False,
+        ) -> VLMQueryResult:
+            self.qa_called = True
+            self.qa_calls += 1
+            if self.fail_mode == "timeout":
+                raise asyncio.TimeoutError("Simulated LLM timeout")
+            raise genai_errors.ServerError(
+                503,
+                {"error": {"code": 503, "message": "Service unavailable", "status": "UNAVAILABLE"}},
+            )
+
+    async def _check(app: FastAPI) -> None:
+        # 503 ServerError with retrieved evidence -> waits 1 s, retries once, returns HTTP 200 deterministic degraded answer
+        mock_503 = _ServerErrorVLM("503")
+        app.state.vlm_worker = _DummyWorker(mock_503)
+        with TestClient(app) as client:
+            resp = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert resp.status_code == 200
+            body = resp.json()
+            assert mock_503.qa_calls == 2
+            assert sleep_delays == [1.0]
+            assert body["is_ai_generated"] is False
+            assert body["degraded"] is True
+            assert len(body["citations"]) >= 1
+            assert "11111111-1111-1111-1111-111111111111" in [c["id"] for c in body["citations"]]
+
+            # Query with no retrieved evidence makes zero LLM calls even if the LLM would fail
+            no_ev_mock = _ServerErrorVLM("503")
+            app.state.vlm_worker = _DummyWorker(no_ev_mock)
+            no_ev = client.post("/api/chat/ask", json={"question": "Did a car pass by?"})
+            assert no_ev.status_code == 200
+            assert no_ev.json()["answer"] == NO_EVIDENCE_MESSAGE
+            assert no_ev_mock.qa_called is False
+            assert no_ev_mock.qa_calls == 0
+
+            # Timeout also falls back cleanly to HTTP 200 deterministic degraded answer after retry
+            mock_to = _ServerErrorVLM("timeout")
+            app.state.vlm_worker = _DummyWorker(mock_to)
+            to_resp = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+            assert to_resp.status_code == 200
+            to_body = to_resp.json()
+            assert mock_to.qa_calls == 2
+            assert to_body["is_ai_generated"] is False
+            assert to_body["degraded"] is True
+            assert len(to_body["citations"]) >= 1
 
     _run_chat_test(tmp_path, monkeypatch, _check)
 

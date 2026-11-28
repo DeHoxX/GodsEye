@@ -103,6 +103,7 @@ class ChatAskResponse(BaseModel):
     answer: str
     citations: list[ChatCitation] = Field(default_factory=list)
     is_ai_generated: bool = True
+    degraded: bool = False
     disclaimer: str = AI_DISCLAIMER
 
 

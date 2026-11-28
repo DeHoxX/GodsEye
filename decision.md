@@ -59,6 +59,21 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 28 — Batch 3 cleanup, step 2: Return degraded deterministic chat fallback on LLM errors/timeouts
+- **Date and time:** 2026-11-28 10:35 IST
+- **Milestone:** Batch 3 cleanup — Step 2 (Ask-the-Video Resilience on LLM Failure)
+- **What changed:**
+  - Added `degraded: bool = False` to `ChatAskResponse` in `backend/app/vlm/base.py` and `frontend/src/types/api.ts`.
+  - Updated `build_deterministic_fallback()` and `ask_video_chat()` in `backend/app/api/routes_chat.py` so when evidence exists and `vlm_worker.provider.answer_query()` raises an error (such as `google.genai.errors.ServerError`) or exceeds a 20 s timeout, it waits 1.0 s (`await asyncio.sleep(1.0)`), retries once, and on second failure returns HTTP `200` with the deterministic event summary, non-empty `citations`, `is_ai_generated: false`, and `degraded: true`.
+  - Updated `frontend/src/pages/EventsSearchPage.tsx` to display `"Generated from recorded events (AI unavailable)"` when `chatResult.degraded` is true.
+  - Replaced the old 503 expectation with `test_chat_llm_failure_with_evidence_returns_deterministic_answer` in `backend/tests/test_milestone_f_g.py`.
+- **How it works:**
+  - Queries with zero matching evidence still return `NO_EVIDENCE_MESSAGE` before touching the LLM. When matching events exist and Gemini transiently returns `503` or times out twice, users still get an accurate deterministic breakdown citing the matched database events instead of an error screen.
+- **Why we did it this way:**
+  - A single 1 s retry recovers from transient Gemini demand spikes without long UI stalls, and degrading gracefully to the deterministic event builder preserves citation accuracy and availability.
+- **How I can check that it works:**
+  - Run `pytest -v` in `backend/` (`23 passed`) and `npx tsc --noEmit; npm run build` in `frontend/`.
+
 ### Entry 27 — Batch 3 cleanup, step 1: Split chat grounding tests into focused test functions
 - **Date and time:** 2026-11-28 10:32 IST
 - **Milestone:** Batch 3 cleanup — Step 1 (Split Chat Test)

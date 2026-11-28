@@ -340,7 +340,9 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources, hea
               <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
                 Grounded Response
               </span>
-              {chatResult.is_ai_generated ? (
+              {chatResult.degraded ? (
+                <Badge tone="outline">Generated from recorded events (AI unavailable)</Badge>
+              ) : chatResult.is_ai_generated ? (
                 <AIDisclaimerBadge text={chatResult.disclaimer} />
               ) : (
                 <Badge tone="emerald">Deterministic Event Log · Non-AI</Badge>
