@@ -273,3 +273,95 @@ def test_settings_and_triggers_endpoints(tmp_path: Path, monkeypatch) -> None:
         await db.close()
 
     asyncio.run(_run())
+
+
+def test_vlm_description_uses_frame_capture_timestamp_despite_latency(tmp_path: Path, monkeypatch) -> None:
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from app.capture.base import AnnotatedFramePacket, LatestSlot
+    from app.config import settings as app_cfg
+    from app.events.bus import EventBus
+    from app.vlm.worker import VLMWorker
+
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "test_ts.db")
+
+    class _DelayedProvider(VLMProvider):
+        provider_name = "mock_delayed"
+
+        async def describe_scene(
+            self,
+            frame_jpeg: bytes,
+            detector_summary: DetectorSummary,
+            recent_events: list[dict],
+        ) -> VLMDescriptionResult:
+            await asyncio.sleep(0.15)
+            return VLMDescriptionResult(
+                summary="Person near entrance.",
+                provider=self.provider_name,
+                model="mock-delayed",
+                latency_ms=2345,
+            )
+
+        async def health_check(self) -> ProviderHealth:
+            return ProviderHealth(provider=self.provider_name, model="mock-delayed", status="healthy", detail="ok")
+
+        async def answer_query(self, question, context_items):
+            from app.vlm.base import VLMQueryResult
+
+            return VLMQueryResult(answer="ok", cited_ids=[])
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "test_ts.db")
+        await db.connect()
+        try:
+            repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+            await repo.upsert_source(SourceRuntimeConfig(id="src-ts", name="Cam TS", kind="file", uri="dummy.mp4"))
+
+            captured_ms = 1_700_000_000_123
+            slot: LatestSlot[AnnotatedFramePacket] = LatestSlot()
+            slot.put(
+                AnnotatedFramePacket(
+                    source_id="src-ts",
+                    frame_id=42,
+                    captured_wall_time_ms=captured_ms,
+                    processed_wall_time_ms=captured_ms + 25,
+                    jpeg_bytes=b"\xff\xd8\xff\xe0MOCKJPEG",
+                    width=768,
+                    height=432,
+                    capture_fps=12.0,
+                    detection_fps=12.0,
+                    capture_dropped_frames=0,
+                    inference_ran=True,
+                    detections=[
+                        TrackDetection(
+                            track_id=1,
+                            class_id=0,
+                            class_name="person",
+                            confidence=0.92,
+                            bbox_xyxy=(10, 20, 100, 200),
+                        )
+                    ],
+                )
+            )
+            fake_mgr = SimpleNamespace(get_pipeline=lambda sid: SimpleNamespace(annotated_slot=slot) if sid == "src-ts" else None)
+            worker = VLMWorker(
+                provider=_DelayedProvider(),
+                source_manager=fake_mgr,
+                repo=repo,
+                event_bus=EventBus(),
+                min_priority_gap_sec=0.0,
+            )
+            await worker._describe_source_once("src-ts")
+
+            rows = await repo.query_descriptions(source_id="src-ts", limit=5)
+            assert len(rows) == 1
+            saved = rows[0]
+            assert saved.timestamp_ms == captured_ms
+            assert saved.timestamp_utc == datetime.fromtimestamp(captured_ms / 1000.0, tz=timezone.utc).isoformat()
+            assert saved.latency_ms == 2345
+        finally:
+            await db.close()
+
+    asyncio.run(_run())

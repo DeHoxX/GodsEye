@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 31 — Batch 3 cleanup, step 5: Timestamp VLM scene descriptions at frame capture time
+- **Date and time:** 2026-11-28 10:42 IST
+- **Milestone:** Batch 3 cleanup — Step 5 (Description Timestamp Alignment)
+- **What changed:**
+  - Updated `VLMWorker._describe_source_once()` in `backend/app/vlm/worker.py` so `DescriptionRecord.timestamp_ms` and `timestamp_utc` use `packet.captured_wall_time_ms` (frame capture time) instead of calling `int(time.time() * 1000)` after `await self.provider.describe_scene(...)` (response arrival time).
+  - Kept `DescriptionRecord.latency_ms` (`result.latency_ms`) as the separate response-latency field already present in the `descriptions` table.
+  - Added `test_vlm_description_uses_frame_capture_timestamp_despite_latency` in `backend/tests/test_milestones_b_c.py`.
+- **How it works:**
+  - Previously, descriptions took ~1.6–2.6 s to arrive from Gemini and were stamped upon response arrival (`timestamp_ms` drifted ~2 s behind the inspected video frame). Now `captured_wall_time_ms` flows cleanly from `AnnotatedFramePacket` into `timestamp_ms`/`timestamp_utc`, while `latency_ms` still measures API turnaround.
+- **Why we did it this way:**
+  - Aligning `scene_description` timestamps with the actual moment the video frame was captured makes timeline sorting and "Ask the Video" temporal retrieval consistent with detection `events` timestamps without breaking latency telemetry.
+- **How I can check that it works:**
+  - Run `pytest -v` in `backend/` and inspect `descriptions` in `data/godseye.db` during a live run (`timestamp_ms` matches frame capture time while `latency_ms` records VLM response duration).
+
 ### Entry 30 — Batch 3 cleanup, step 4: Verify README sample-video setup commands in a clean folder
 - **Date and time:** 2026-11-28 10:40 IST
 - **Milestone:** Batch 3 cleanup — Step 4 (`README.md` Sample Video Verification)

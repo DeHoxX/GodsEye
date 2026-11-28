@@ -146,8 +146,8 @@ class VLMWorker:
         settings.thumbnails_dir.mkdir(parents=True, exist_ok=True)
         thumb_path.write_bytes(packet.jpeg_bytes)
 
-        wall_ms = int(time.time() * 1000)
-        ts_utc = datetime.fromtimestamp(wall_ms / 1000.0, tz=timezone.utc).isoformat()
+        captured_ms = packet.captured_wall_time_ms if packet.captured_wall_time_ms > 0 else int(time.time() * 1000)
+        ts_utc = datetime.fromtimestamp(captured_ms / 1000.0, tz=timezone.utc).isoformat()
         record = DescriptionRecord(
             id=desc_id,
             source_id=source_id,
@@ -166,7 +166,7 @@ class VLMWorker:
             disclaimer=result.disclaimer or AI_DISCLAIMER,
             latency_ms=result.latency_ms,
             timestamp_utc=ts_utc,
-            timestamp_ms=wall_ms,
+            timestamp_ms=captured_ms,
         )
         await self.repo.insert_description(record)
         await self.event_bus.publish("description", record.model_dump())
