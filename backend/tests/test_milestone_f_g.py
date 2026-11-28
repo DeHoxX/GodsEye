@@ -558,6 +558,8 @@ def test_chat_retrieval_prioritizes_event_type_across_multiple_runs(tmp_path: Pa
                 assert len(spy_vlm.seen_items) <= 35
 
                 retrieved_ids = {item.id for item in spy_vlm.seen_items}
+                entered_items = [item for item in spy_vlm.seen_items if item.type == "entered"]
+                assert len(entered_items) == 20
                 for run_idx in (0, 1, 2):
                     assert any(eid in retrieved_ids for eid in entered_ids_by_run[run_idx]), (
                         f"Missing entered events from run {run_idx}"

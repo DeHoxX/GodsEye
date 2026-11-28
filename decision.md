@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 43 — FPS follow-up, step 1: Strictly assert all `20` `"entered"` events are retrieved
+- **Date and time:** 2026-11-28 21:07 IST
+- **Milestone:** FPS Follow-Up — Step 1
+- **What changed:**
+  - Updated `test_chat_retrieval_prioritizes_event_type_across_multiple_runs` in `backend/tests/test_milestone_f_g.py` to assert `len([item for item in spy_vlm.seen_items if item.type == "entered"]) == 20` alongside the existing 3-run presence and `<= 35` cap assertions.
+- **How it works:**
+  - Checked against pre-fix code (`git checkout eb19bd8^ -- backend/app/api/routes_chat.py`): the test failed with `AssertionError: assert 0 == 20` (`step1_old_code.txt`), because older `"entered"` events were crowded out by the 200 newer non-entered events.
+  - Restored `backend/app/api/routes_chat.py` cleanly (`step1_restore.txt` empty `git diff`) and ran on current code (`step1_new_code.txt`): `1 passed, 11 deselected in 8.68s`.
+- **Why we did it this way:**
+  - Asserting at least 1 event per run could miss partial truncation inside a run; asserting the exact count of `20` guarantees every `"entered"` event (under the per-type cap of `25`) reaches the chat prompt.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_f_g.py -k test_chat_retrieval_prioritizes_event_type_across_multiple_runs -v`.
+
 ### Entry 42 — Hardening, step 7: Background VLM health probe and cached `/api/health`
 - **Date and time:** 2026-11-28 12:28 IST
 - **Milestone:** Hardening Batch — Step 7 (honest health check)
