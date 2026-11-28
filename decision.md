@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 33 — FPS diagnosis, step 1: 240-second standalone camera baseline
+- **Date and time:** 2026-11-28 11:36 IST
+- **Milestone:** FPS Diagnosis — Step 1 (Standalone Camera Measurement)
+- **What changed:**
+  - Inspected `backend/app/capture/worker.py` (`_open_capture`, lines `101–113`: `cv2.VideoCapture(index, cv2.CAP_DSHOW)` on Windows and `cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)`), ran a standalone 240 s OpenCV read loop with no YOLO and no VLM, and logged per-second FPS, 10 s `cap.read()` p50/p95/max latencies, camera properties, power plan/battery state, and `nvidia-smi` clocks/throttle reasons to `data/test_outputs/fpsdiag/step1_standalone.txt`.
+- **How it works:**
+  - Over 240 s standalone, camera 0 (`640x480`, `FOURCC='YUY2'`, `EXPOSURE=-6.0`) delivered `5,020` frames (`20.917` avg FPS), staying at `15–31 FPS` (`p50=32–64 ms`) with zero collapse below 5 FPS.
+- **Why we did it this way:**
+  - Measuring the raw `CAP_DSHOW` camera loop outside GodsEyE rules out hardware/USB/driver thermal or auto-exposure throttling before tracing the full app pipeline in Step 2.
+- **How I can check that it works:**
+  - Inspect `data/test_outputs/fpsdiag/step1_standalone.txt`.
+
 ### Entry 32 — Webcam test: record 180-second live webcam measurement results
 - **Date and time:** 2026-11-28 11:26 IST
 - **Milestone:** Webcam Measurement Run (Measurement Only, Zero Code Changes)
