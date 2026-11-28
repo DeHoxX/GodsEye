@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 30 — Batch 3 cleanup, step 4: Verify README sample-video setup commands in a clean folder
+- **Date and time:** 2026-11-28 10:40 IST
+- **Milestone:** Batch 3 cleanup — Step 4 (`README.md` Sample Video Verification)
+- **What changed:**
+  - Ran the exact four commands from `README.md` Section 5 (`New-Item`, `Invoke-WebRequest`, `ffmpeg`, `Remove-Item`) verbatim inside a fresh `e:\readme_video_test` folder, verified the output file with `ffprobe`, and removed `e:\readme_video_test` afterward.
+- **How it works:**
+  - All four commands succeeded on the first run with zero edits needed to `README.md`, producing `width=768`, `height=432`, `r_frame_rate=12/1`, and `duration=30.000000` (`360` frames, `803 KiB`).
+- **Why we did it this way:**
+  - Running the documented PowerShell commands verbatim outside the main repo confirmed a fresh clone can reproduce `data/sample_videos/test.mp4` without errors or missing dependencies.
+- **How I can check that it works:**
+  - Execute the four PowerShell commands under `### 5. Prepare Runtime data/ & Sample Test Video` in `README.md` in any empty directory and check `ffprobe`.
+
 ### Entry 29 — Batch 3 cleanup, step 3: Strip raw evidence label tokens and fix non-AI no-evidence flags
 - **Date and time:** 2026-11-28 10:39 IST
 - **Milestone:** Batch 3 cleanup — Step 3 (Answer Prose & Non-AI Flag Cleanup)
