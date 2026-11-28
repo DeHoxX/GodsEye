@@ -128,9 +128,10 @@ class VLMWorker:
             for ev in recent
         ]
 
+        vlm_jpeg = packet.raw_jpeg_bytes or packet.jpeg_bytes
         try:
             result = await self.provider.describe_scene(
-                packet.jpeg_bytes,
+                vlm_jpeg,
                 summary,
                 recent_dicts,
             )

@@ -143,3 +143,24 @@ def render_overlay_and_encode(
         raise RuntimeError("Failed to JPEG-encode annotated frame")
 
     return encoded.tobytes(), out_w, out_h
+
+
+def encode_raw_jpeg(bgr: np.ndarray) -> bytes:
+    """Encode an unannotated BGR frame to JPEG for VLM consumption."""
+    h, w = bgr.shape[:2]
+    canvas = bgr
+    if w > settings.max_stream_width:
+        scale = settings.max_stream_width / float(w)
+        out_w = settings.max_stream_width
+        out_h = max(1, int(round(h * scale)))
+        canvas = cv2.resize(bgr, (out_w, out_h), interpolation=cv2.INTER_AREA)
+
+    ok, encoded = cv2.imencode(
+        ".jpg",
+        canvas,
+        [int(cv2.IMWRITE_JPEG_QUALITY), settings.jpeg_quality],
+    )
+    if not ok:
+        raise RuntimeError("Failed to JPEG-encode raw frame")
+
+    return encoded.tobytes()

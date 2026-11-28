@@ -79,6 +79,7 @@ class AnnotatedFramePacket:
     capture_dropped_frames: int
     inference_ran: bool
     detections: list[TrackDetection]
+    raw_jpeg_bytes: bytes | None = None
 
 
 class LatestSlot(Generic[T]):

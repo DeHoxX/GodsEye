@@ -59,6 +59,23 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 37 — Hardening, step 2: Send unannotated raw frame to Gemini VLM
+- **Date and time:** 2026-11-28 11:57 IST
+- **Milestone:** Hardening Batch — Step 2 (clean frame for Gemini)
+- **What changed:**
+  - Added `raw_jpeg_bytes: bytes | None = None` to `AnnotatedFramePacket` in `backend/app/capture/base.py`.
+  - Added `encode_raw_jpeg()` in `backend/app/perception/overlay.py` to resize (if over `max_stream_width`) and JPEG-encode the raw BGR frame without bounding boxes, track pills, or HUD text.
+  - Updated `PerceptionPipeline._run_loop()` (`backend/app/perception/pipeline.py`) to populate `raw_jpeg_bytes` alongside overlay-rendered `jpeg_bytes`.
+  - Updated `VLMWorker._describe_source_once()` (`backend/app/vlm/worker.py`) to pass `packet.raw_jpeg_bytes or packet.jpeg_bytes` to `self.provider.describe_scene(...)`.
+  - Added `test_vlm_receives_clean_unannotated_frame` in `backend/tests/test_milestones_b_c.py` (`7 passed in 6.01s`).
+- **How it works:**
+  - The browser WebSocket/MJPEG stream continues receiving `packet.jpeg_bytes` with emerald bounding boxes, track pills, and HUD text, while Gemini receives `packet.raw_jpeg_bytes` (still passed through `prepare_vlm_jpeg` for resolution/quality capping).
+  - Verified by saving 3 live JPEGs sent to Gemini (`vlm_clean_1..3.jpg`, `23578`, `23541`, `23537` bytes, clean) and 1 browser WebSocket frame (`browser_overlay.jpg`, `29112` bytes, with overlay).
+- **Why we did it this way:**
+  - Burned-in green boxes, track IDs, and HUD text distract the VLM and pollute scene descriptions with overlay artifacts.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestones_b_c.py -v` and inspect `data/test_outputs/hardening/vlm_clean_1.jpg` vs `browser_overlay.jpg`.
+
 ### Entry 36 — Hardening, step 1: Count only real capture overwrites in `dropped_frames`
 - **Date and time:** 2026-11-28 11:53 IST
 - **Milestone:** Hardening Batch — Step 1 (`dropped_frames`)

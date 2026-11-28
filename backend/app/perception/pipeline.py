@@ -15,7 +15,7 @@ from app.capture.base import (
 )
 from app.capture.worker import CaptureWorker
 from app.perception.detector import YoloByteTracker
-from app.perception.overlay import render_overlay_and_encode
+from app.perception.overlay import encode_raw_jpeg, render_overlay_and_encode
 
 if TYPE_CHECKING:
     from app.events.bus import EventBus
@@ -147,6 +147,7 @@ class PerceptionPipeline:
                 dropped_frames=total_dropped,
                 roi_polygons=roi_polygons,
             )
+            raw_jpeg_bytes = encode_raw_jpeg(packet.bgr)
 
             if should_detect and self.event_bus is not None:
                 all_candidates = []
@@ -180,5 +181,6 @@ class PerceptionPipeline:
                 capture_dropped_frames=total_dropped,
                 inference_ran=should_detect,
                 detections=detections,
+                raw_jpeg_bytes=raw_jpeg_bytes,
             )
             self.annotated_slot.put(annotated)

@@ -365,3 +365,113 @@ def test_vlm_description_uses_frame_capture_timestamp_despite_latency(tmp_path: 
             await db.close()
 
     asyncio.run(_run())
+
+
+def test_vlm_receives_clean_unannotated_frame(tmp_path: Path, monkeypatch) -> None:
+    import cv2
+    import numpy as np
+    from types import SimpleNamespace
+
+    from app.capture.base import AnnotatedFramePacket, LatestSlot
+    from app.config import settings as app_cfg
+    from app.events.bus import EventBus
+    from app.perception.overlay import encode_raw_jpeg, render_overlay_and_encode
+    from app.vlm.worker import VLMWorker
+
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "test_clean.db")
+
+    # Plain dark gray frame with no overlay
+    raw_bgr = np.full((360, 640, 3), 40, dtype=np.uint8)
+    det = TrackDetection(
+        track_id=7,
+        class_id=0,
+        class_name="person",
+        confidence=0.95,
+        bbox_xyxy=(50, 50, 200, 300),
+    )
+    annotated_jpeg, _, _ = render_overlay_and_encode(
+        raw_bgr,
+        [det],
+        frame_id=1,
+        capture_fps=12.0,
+        detection_fps=12.0,
+        dropped_frames=0,
+    )
+    raw_jpeg = encode_raw_jpeg(raw_bgr)
+
+    # Verify annotated JPEG has overlay pixels while raw JPEG remains uniform ~40
+    dec_ann = cv2.imdecode(np.frombuffer(annotated_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    dec_raw = cv2.imdecode(np.frombuffer(raw_jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert dec_ann is not None and dec_raw is not None
+    assert int(dec_raw.max()) - int(dec_raw.min()) <= 2
+    assert int(dec_ann.max()) > 150
+
+    seen_frames: list[bytes] = []
+
+    class _CapturingProvider(VLMProvider):
+        provider_name = "mock_capturing"
+
+        async def describe_scene(
+            self,
+            frame_jpeg: bytes,
+            detector_summary: DetectorSummary,
+            recent_events: list[dict],
+        ) -> VLMDescriptionResult:
+            seen_frames.append(frame_jpeg)
+            return VLMDescriptionResult(
+                summary="Clean frame observed.",
+                provider=self.provider_name,
+                model="mock-clean",
+                latency_ms=10,
+            )
+
+        async def health_check(self) -> ProviderHealth:
+            return ProviderHealth(provider=self.provider_name, model="mock-clean", status="healthy", detail="ok")
+
+        async def answer_query(self, question, context_items):
+            from app.vlm.base import VLMQueryResult
+
+            return VLMQueryResult(answer="ok", cited_ids=[])
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "test_clean.db")
+        await db.connect()
+        try:
+            repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+            await repo.upsert_source(SourceRuntimeConfig(id="src-clean", name="Cam Clean", kind="file", uri="dummy.mp4"))
+
+            slot: LatestSlot[AnnotatedFramePacket] = LatestSlot()
+            slot.put(
+                AnnotatedFramePacket(
+                    source_id="src-clean",
+                    frame_id=99,
+                    captured_wall_time_ms=1_700_000_000_000,
+                    processed_wall_time_ms=1_700_000_000_020,
+                    jpeg_bytes=annotated_jpeg,
+                    raw_jpeg_bytes=raw_jpeg,
+                    width=640,
+                    height=360,
+                    capture_fps=12.0,
+                    detection_fps=12.0,
+                    capture_dropped_frames=0,
+                    inference_ran=True,
+                    detections=[det],
+                )
+            )
+            fake_mgr = SimpleNamespace(get_pipeline=lambda sid: SimpleNamespace(annotated_slot=slot) if sid == "src-clean" else None)
+            worker = VLMWorker(
+                provider=_CapturingProvider(),
+                source_manager=fake_mgr,
+                repo=repo,
+                event_bus=EventBus(),
+                min_priority_gap_sec=0.0,
+            )
+            await worker._describe_source_once("src-clean")
+            assert len(seen_frames) == 1
+            assert seen_frames[0] == raw_jpeg
+            assert seen_frames[0] != annotated_jpeg
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
