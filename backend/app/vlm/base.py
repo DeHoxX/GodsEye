@@ -119,8 +119,11 @@ class ProviderHealth(BaseModel):
 
     provider: str
     model: str
-    status: Literal["healthy", "unhealthy"]
+    status: Literal["healthy", "unhealthy", "unknown"]
     detail: str
+    key_configured: bool = False
+    last_ok_at: str | None = None
+    last_error: str | None = None
 
 
 class VLMProvider(ABC):
@@ -148,6 +151,10 @@ class VLMProvider(ABC):
     @abstractmethod
     async def health_check(self) -> ProviderHealth:
         """Check whether credentials/endpoint are configured without leaking secrets."""
+
+    async def probe_health(self) -> ProviderHealth:
+        """Perform an active provider health probe (defaults to config check)."""
+        return await self.health_check()
 
 
 def build_scene_prompt(

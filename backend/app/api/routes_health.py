@@ -20,22 +20,31 @@ async def get_health(request: Request) -> HealthResponse:
     test_video = settings.sample_videos_dir / "test.mp4"
 
     if vlm_worker is not None:
-        vlm_health = await vlm_worker.check_health()
+        vlm_health = vlm_worker.get_cached_health()
         vlm_status = vlm_health.status
         vlm_provider = vlm_health.provider
         vlm_model = vlm_health.model
         vlm_detail = vlm_health.detail
+        vlm_key_configured = vlm_health.key_configured
+        vlm_last_ok_at = vlm_health.last_ok_at
+        vlm_last_error = vlm_health.last_error
         vlm_dict = vlm_health.model_dump()
     else:
-        vlm_status = "unhealthy"
+        vlm_status = "unknown"
         vlm_provider = settings.vlm_provider
         vlm_model = ""
         vlm_detail = "VLM worker not initialized"
+        vlm_key_configured = False
+        vlm_last_ok_at = None
+        vlm_last_error = None
         vlm_dict = {
             "provider": vlm_provider,
             "model": vlm_model,
             "status": vlm_status,
             "detail": vlm_detail,
+            "key_configured": vlm_key_configured,
+            "last_ok_at": vlm_last_ok_at,
+            "last_error": vlm_last_error,
         }
 
     return HealthResponse(
@@ -52,6 +61,9 @@ async def get_health(request: Request) -> HealthResponse:
         vlm_provider=vlm_provider,
         vlm_model=vlm_model,
         vlm_detail=vlm_detail,
+        vlm_key_configured=vlm_key_configured,
+        vlm_last_ok_at=vlm_last_ok_at,
+        vlm_last_error=vlm_last_error,
         extra={
             "sample_test_video_exists": test_video.exists(),
             "sample_test_video_path": str(test_video),

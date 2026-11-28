@@ -25,6 +25,9 @@ export interface HealthInfo {
   vlm_provider?: string;
   vlm_model?: string;
   vlm_detail?: string;
+  vlm_key_configured?: boolean;
+  vlm_last_ok_at?: string | null;
+  vlm_last_error?: string | null;
   extra: {
     sample_test_video_exists?: boolean;
     sample_test_video_path?: string;

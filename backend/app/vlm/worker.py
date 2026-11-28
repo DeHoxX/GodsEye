@@ -35,6 +35,8 @@ class VLMWorker:
         event_bus: EventBus,
         interval_sec: float | None = None,
         min_priority_gap_sec: float = 1.0,
+        health_probe_interval_sec: float = 60.0,
+        health_stale_sec: float = 120.0,
     ) -> None:
         self.provider = provider
         self.source_manager = source_manager
@@ -42,32 +44,136 @@ class VLMWorker:
         self.event_bus = event_bus
         self.interval_sec = interval_sec if interval_sec is not None else settings.vlm_interval_sec
         self.min_priority_gap_sec = min_priority_gap_sec
+        self.health_probe_interval_sec = health_probe_interval_sec
+        self.health_stale_sec = health_stale_sec
 
         self._wakeup = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._health_task: asyncio.Task[None] | None = None
         self._stop_event = asyncio.Event()
         self._last_frame_by_source: dict[str, int] = {}
         self._last_run_by_source: dict[str, float] = {}
         self.last_health: ProviderHealth | None = None
         self.last_error: str | None = None
+        self._has_probed: bool = False
+        self._last_probe_ok_mono: float | None = None
+        self._last_probe_health: ProviderHealth | None = None
+        self.vlm_last_ok_at: str | None = None
+        self.vlm_last_error: str | None = None
 
     async def start(self) -> None:
         self._stop_event.clear()
         self.last_health = await self.provider.health_check()
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run_loop(), name="godseye-vlm-worker")
+        if self._health_task is None or self._health_task.done():
+            self._health_task = asyncio.create_task(self._health_probe_loop(), name="godseye-vlm-health")
 
     async def stop(self) -> None:
         self._stop_event.set()
         self._wakeup.set()
-        if self._task is not None and not self._task.done():
-            self._task.cancel()
-            await asyncio.gather(self._task, return_exceptions=True)
+        tasks = [t for t in (self._task, self._health_task) if t is not None and not t.done()]
+        for t in tasks:
+            t.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
         self._task = None
+        self._health_task = None
 
     def trigger_priority_wakeup(self) -> None:
         """Wake up the VLM loop asynchronously when a significant event fires."""
         self._wakeup.set()
+
+    async def run_health_probe_once(self) -> ProviderHealth:
+        """Execute one active provider health probe and update cached health state."""
+        try:
+            res = await asyncio.wait_for(self.provider.probe_health(), timeout=15.0)
+        except Exception as exc:
+            err = f"{type(exc).__name__}: {exc}"
+            base = self._last_probe_health or self.last_health
+            res = ProviderHealth(
+                provider=base.provider if base else getattr(self.provider, "provider_name", settings.vlm_provider),
+                model=base.model if base else "",
+                status="unhealthy",
+                detail=f"VLM probe error: {err}",
+                key_configured=base.key_configured if base else False,
+                last_error=err,
+            )
+
+        self._has_probed = True
+        self._last_probe_health = res
+        if res.status == "healthy":
+            self._last_probe_ok_mono = time.monotonic()
+            self.vlm_last_ok_at = datetime.now(timezone.utc).isoformat()
+            self.vlm_last_error = None
+        else:
+            self.vlm_last_error = res.last_error or res.detail
+        return self.get_cached_health()
+
+    async def _health_probe_loop(self) -> None:
+        """Periodically probe the VLM provider in the background every 60s."""
+        while not self._stop_event.is_set():
+            await self.run_health_probe_once()
+            try:
+                await asyncio.wait_for(
+                    self._stop_event.wait(),
+                    timeout=max(1.0, self.health_probe_interval_sec),
+                )
+            except asyncio.TimeoutError:
+                pass
+
+    def get_cached_health(self) -> ProviderHealth:
+        """Return cached background VLM health without blocking on network calls."""
+        base = self._last_probe_health or self.last_health
+        provider_name = base.provider if base else getattr(self.provider, "provider_name", settings.vlm_provider)
+        model_name = base.model if base else ""
+        key_configured = base.key_configured if base else False
+        if hasattr(self.provider, "_current_credentials"):
+            try:
+                api_key, live_model = self.provider._current_credentials()
+                key_configured = bool(api_key)
+                if live_model:
+                    model_name = live_model
+            except Exception:
+                pass
+
+        if not self._has_probed:
+            return ProviderHealth(
+                provider=provider_name,
+                model=model_name,
+                status="unknown",
+                detail="VLM background probe has not completed yet",
+                key_configured=key_configured,
+                last_ok_at=self.vlm_last_ok_at,
+                last_error=self.vlm_last_error,
+            )
+
+        is_fresh = (
+            self._last_probe_health is not None
+            and self._last_probe_health.status == "healthy"
+            and self._last_probe_ok_mono is not None
+            and (time.monotonic() - self._last_probe_ok_mono) <= self.health_stale_sec
+        )
+        if is_fresh:
+            return ProviderHealth(
+                provider=provider_name,
+                model=model_name,
+                status="healthy",
+                detail=f"Last VLM probe succeeded at {self.vlm_last_ok_at}",
+                key_configured=key_configured,
+                last_ok_at=self.vlm_last_ok_at,
+                last_error=None,
+            )
+
+        return ProviderHealth(
+            provider=provider_name,
+            model=model_name,
+            status="unhealthy",
+            detail=self.vlm_last_error or "Last VLM probe failed or exceeded 120s freshness window",
+            key_configured=key_configured,
+            last_ok_at=self.vlm_last_ok_at,
+            last_error=self.vlm_last_error,
+        )
 
     async def check_health(self) -> ProviderHealth:
         """Re-evaluate provider health dynamically (reflects live backend/.env edits)."""

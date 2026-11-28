@@ -59,6 +59,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 42 — Hardening, step 7: Background VLM health probe and cached `/api/health`
+- **Date and time:** 2026-11-28 12:28 IST
+- **Milestone:** Hardening Batch — Step 7 (honest health check)
+- **What changed:**
+  - Added `vlm_key_configured`, `vlm_last_ok_at`, and `vlm_last_error` to `HealthResponse` (`backend/app/capture/base.py`), `ProviderHealth` (`backend/app/vlm/base.py`), and `HealthInfo` (`frontend/src/types/api.ts`).
+  - Added `probe_health()` to `VLMProvider` (`backend/app/vlm/base.py`) and implemented a real 1-token `generate_content(..., max_output_tokens=1)` probe in `GeminiVLMProvider.probe_health()` (`backend/app/vlm/providers/gemini.py`).
+  - Updated `VLMWorker` (`backend/app/vlm/worker.py`) to run `_health_probe_loop()` in the background every `60 s` and expose synchronous `get_cached_health()`, returning `"unknown"` before the first probe, `"healthy"` only if the last probe succeeded within `120 s`, and `"unhealthy"` otherwise.
+  - Updated `GET /api/health` (`backend/app/api/routes_health.py`) to read `vlm_worker.get_cached_health()` without blocking.
+  - Added `test_background_vlm_health_probe_and_nonblocking_api_health` in `backend/tests/test_milestones_b_c.py` (`8 passed in 12.31s`).
+- **How it works:**
+  - Checking only whether `GEMINI_API_KEY` was non-empty previously reported `"healthy"` even when Gemini was unreachable or quota-exhausted. Now the background probe verifies real API reachability every `60 s`, while `/api/health` stays instant by reading the cache.
+- **Why we did it this way:**
+  - Running the probe asynchronously in `VLMWorker` keeps `/api/health` sub-millisecond even during network outages.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestones_b_c.py -v` and inspect `GET /api/health` for `vlm_status`, `vlm_key_configured`, `vlm_last_ok_at`, and `vlm_last_error`.
+
 ### Entry 41 — Hardening, step 6: Arm trigger outbound spies before trigger creation
 - **Date and time:** 2026-11-28 12:24 IST
 - **Milestone:** Hardening Batch — Step 6 (trigger test)

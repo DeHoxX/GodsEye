@@ -475,3 +475,135 @@ def test_vlm_receives_clean_unannotated_frame(tmp_path: Path, monkeypatch) -> No
             await db.close()
 
     asyncio.run(_run())
+
+
+def test_background_vlm_health_probe_and_nonblocking_api_health(tmp_path: Path, monkeypatch) -> None:
+    import time
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.routes_health import router as health_router
+    from app.config import settings as app_cfg
+    from app.events.bus import EventBus
+    from app.vlm.worker import VLMWorker
+
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "test_health.db")
+
+    class _ProbeMockProvider(VLMProvider):
+        provider_name = "mock_probe"
+
+        def __init__(self) -> None:
+            self.mode = "ok"
+            self.probe_calls = 0
+
+        async def describe_scene(self, frame_jpeg, detector_summary, recent_events):
+            raise NotImplementedError
+
+        async def answer_query(self, question, context_items):
+            raise NotImplementedError
+
+        async def health_check(self) -> ProviderHealth:
+            return ProviderHealth(
+                provider=self.provider_name,
+                model="mock-probe-model",
+                status="healthy",
+                detail="configured",
+                key_configured=True,
+            )
+
+        async def probe_health(self) -> ProviderHealth:
+            self.probe_calls += 1
+            if self.mode == "slow":
+                await asyncio.sleep(5.0)
+                return await self.health_check()
+            if self.mode == "fail":
+                return ProviderHealth(
+                    provider=self.provider_name,
+                    model="mock-probe-model",
+                    status="unhealthy",
+                    detail="Simulated 503 outage",
+                    key_configured=True,
+                    last_error="ServerError: 503 UNAVAILABLE",
+                )
+            return ProviderHealth(
+                provider=self.provider_name,
+                model="mock-probe-model",
+                status="healthy",
+                detail="probe ok",
+                key_configured=True,
+            )
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "test_health.db")
+        await db.connect()
+        try:
+            repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+            provider = _ProbeMockProvider()
+            fake_mgr = SimpleNamespace(active_count=lambda: 0, total_count=lambda: 0)
+            worker = VLMWorker(
+                provider=provider,
+                source_manager=fake_mgr,
+                repo=repo,
+                event_bus=EventBus(),
+                health_probe_interval_sec=60.0,
+                health_stale_sec=120.0,
+            )
+            worker.last_health = await provider.health_check()
+
+            app = FastAPI()
+            app.state.detector = SimpleNamespace(
+                device_info={
+                    "device": "cpu",
+                    "device_name": "cpu",
+                    "cuda_available": False,
+                    "fp16_enabled": False,
+                    "yolo_model": "yolo11n.pt",
+                    "torch_version": "test",
+                }
+            )
+            app.state.source_manager = fake_mgr
+            app.state.vlm_worker = worker
+            app.include_router(health_router)
+
+            with TestClient(app) as client:
+                # 1. Before first probe runs -> unknown, and /api/health returns immediately without blocking
+                t0 = time.monotonic()
+                r1 = client.get("/api/health")
+                assert time.monotonic() - t0 < 0.5
+                assert r1.status_code == 200
+                b1 = r1.json()
+                assert b1["vlm_status"] == "unknown"
+                assert b1["vlm_key_configured"] is True
+                assert b1["vlm_last_ok_at"] is None
+                assert b1["vlm_last_error"] is None
+
+                # 2. Successful probe -> healthy, vlm_last_ok_at populated
+                await worker.run_health_probe_once()
+                r2 = client.get("/api/health")
+                assert r2.status_code == 200
+                b2 = r2.json()
+                assert b2["vlm_status"] == "healthy"
+                assert b2["vlm_last_ok_at"] is not None
+                assert b2["vlm_last_error"] is None
+
+                # 3. Failed probe -> unhealthy, vlm_last_error populated
+                provider.mode = "fail"
+                await worker.run_health_probe_once()
+                r3 = client.get("/api/health")
+                assert r3.status_code == 200
+                b3 = r3.json()
+                assert b3["vlm_status"] == "unhealthy"
+                assert b3["vlm_last_error"] == "ServerError: 503 UNAVAILABLE"
+
+                # 4. Stale (>120s since last ok) -> unhealthy
+                provider.mode = "ok"
+                await worker.run_health_probe_once()
+                assert client.get("/api/health").json()["vlm_status"] == "healthy"
+                worker._last_probe_ok_mono = time.monotonic() - 125.0
+                assert client.get("/api/health").json()["vlm_status"] == "unhealthy"
+        finally:
+            await db.close()
+
+    asyncio.run(_run())

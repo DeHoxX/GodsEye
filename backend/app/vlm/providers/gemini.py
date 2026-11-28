@@ -67,13 +67,66 @@ class GeminiVLMProvider(VLMProvider):
                 model=model or "(unset)",
                 status="unhealthy",
                 detail="GEMINI_API_KEY is empty or missing in backend/.env",
+                key_configured=False,
             )
         return ProviderHealth(
             provider=self.provider_name,
             model=model,
             status="healthy",
             detail="Gemini API key configured",
+            key_configured=True,
         )
+
+    async def probe_health(self) -> ProviderHealth:
+        api_key, model = self._current_credentials()
+        if not api_key:
+            return ProviderHealth(
+                provider=self.provider_name,
+                model=model or "(unset)",
+                status="unhealthy",
+                detail="GEMINI_API_KEY is empty or missing in backend/.env",
+                key_configured=False,
+                last_error="GEMINI_API_KEY is empty or missing",
+            )
+        client = self._get_client(api_key)
+        cfg = types.GenerateContentConfig(
+            max_output_tokens=1,
+            temperature=0.0,
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
+        )
+        try:
+            try:
+                await client.aio.models.generate_content(
+                    model=model,
+                    contents="ping",
+                    config=cfg,
+                )
+            except genai_errors.ClientError as exc:
+                if "thinking" in str(exc).lower():
+                    await client.aio.models.generate_content(
+                        model=model,
+                        contents="ping",
+                        config=types.GenerateContentConfig(max_output_tokens=1, temperature=0.0),
+                    )
+                else:
+                    raise
+            return ProviderHealth(
+                provider=self.provider_name,
+                model=model,
+                status="healthy",
+                detail="Gemini background 1-token probe succeeded",
+                key_configured=True,
+            )
+        except Exception as exc:
+            err = f"{type(exc).__name__}: {exc}"
+            return ProviderHealth(
+                provider=self.provider_name,
+                model=model,
+                status="unhealthy",
+                detail=f"Gemini probe failed: {err}",
+                key_configured=True,
+                last_error=err,
+            )
 
     async def describe_scene(
         self,

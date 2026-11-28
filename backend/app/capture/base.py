@@ -213,8 +213,11 @@ class HealthResponse(BaseModel):
     torch_version: str
     active_sources: int
     total_sources: int
-    vlm_status: str = "unhealthy"
+    vlm_status: str = "unknown"
     vlm_provider: str = "gemini"
     vlm_model: str = ""
     vlm_detail: str = ""
+    vlm_key_configured: bool = False
+    vlm_last_ok_at: str | None = None
+    vlm_last_error: str | None = None
     extra: dict[str, Any] = Field(default_factory=dict)
