@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 47 — Webcam re-test, step 1: Record two 180 s runs (monitor closed vs open)
+- **What:** Re-tested webcam index 0 (`640x480`, `CAP_DSHOW`, `30/30` frames at `6.93 fps` standalone) across two 180 s runs with `GODSEYE_CAPTURE_TRACE=1`: Run A with Live Monitor closed and Run B with Live Monitor open in Playwright Chromium.
+- **How:** Ran `run_phases.py` (`60 s` countdown + `0-30 s` `EMPTY`, `30-90 s` `WALKING`, `90-150 s` `SITTING_STILL`, `150-180 s` `EMPTY`), polling `/api/sources` every `2 s`, GPU/CPU every `10 s`, and capturing `trace_A.csv`/`trace_B.csv`, `events_*.json`, `descriptions_*.json`, and `screenshot_B_t60.png`. Analyzed both runs with `analyze.py`.
+- **Why:** To verify whether webcam FPS collapses after ~100 s or when the Live Monitor UI is open. **NO COLLAPSE** occurred in either run (`t=10..180 s`): Run A averaged `7.500 fps` trace (`7.540 fps` API capture, `7.586 fps` detection, max gap `208.54 ms`, `0` dropped frames); Run B averaged `7.506 fps` trace (`7.539 fps` API capture, `7.563 fps` detection, max gap `164.25 ms`, `0` dropped frames). Both runs had `0` events and `0` `active_tracks` across all phases (`EMPTY_1` and `EMPTY_2` `MATCH`, `WALKING` and `SITTING_STILL` `MISMATCH`; VLM descriptions vs detector disagreed `11/49` times in Run A and `6/42` times in Run B). Only `decision.md` and `data/test_outputs/webcam_retest/` were touched.
+
 ### Entry 46 — Model comparison, step 1: Compare clean-frame counts without detector hints
 - **What:** Measured `gemini-3.5-flash-lite` (configured Model A) against `gemini-3.5-flash` (non-lite Model B) on 8 clean frames (`[5, 50, 120, 200, 240, 300, 350, 355]`, `truth_status=UNVERIFIED`) from `data/sample_videos/test.mp4` without detector counts in the prompt (`P1` production prompt minus `Detections`, `P2` integer count x2).
 - **How:** Extracted clean JPEGs via `encode_raw_jpeg` (`768x432`), used the Gemini SDK settings from `backend/app/vlm/providers/gemini.py` (`prepare_vlm_jpeg` 768/70, `max_output_tokens=120`, `temperature=0.2`, `MEDIA_RESOLUTION_LOW`, `MINIMAL` thinking), and wrote raw logs, results JSONL, and analysis tables under `data/test_outputs/model_compare/`.
