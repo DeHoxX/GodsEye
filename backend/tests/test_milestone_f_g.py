@@ -675,8 +675,76 @@ def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch)
             )
         )
 
-        # Create and save enabled trigger rules first, then arm outbound spies
-        # before emitting a live matching event onto EventBus.
+        # Arm outbound spies BEFORE creating triggers (covers create -> list -> EventBus -> sink).
+        # In-process ASGI TestClient requests to http://testserver are permitted via _orig_httpx_sync_request
+        # only when the client's transport is NOT httpx.HTTPTransport (no real TCP/TLS/external HTTP).
+        import urllib.request
+
+        outbound_calls: list[str] = []
+        _orig_httpx_sync_request = httpx.Client.request
+        _orig_socket_connect = socket.socket.connect
+        _orig_socketpair = socket.socketpair
+        _in_socketpair = False
+
+        def _allow_socketpair(*args, **kwargs):
+            nonlocal _in_socketpair
+            _in_socketpair = True
+            try:
+                return _orig_socketpair(*args, **kwargs)
+            finally:
+                _in_socketpair = False
+
+        async def _deny_httpx_async(self, *args, **kwargs):
+            outbound_calls.append(f"httpx.AsyncClient.request:{args}")
+            raise AssertionError("Unexpected outbound httpx.AsyncClient call")
+
+        def _guard_httpx_sync(self, method, url, *args, **kwargs):
+            url_str = str(url)
+            is_testclient_asgi = (
+                not isinstance(getattr(self, "_transport", None), httpx.HTTPTransport)
+                and (url_str.startswith("http://testserver") or url_str.startswith("/"))
+            )
+            if is_testclient_asgi:
+                return _orig_httpx_sync_request(self, method, url, *args, **kwargs)
+            outbound_calls.append(f"httpx.Client.request:{method} {url_str}")
+            raise AssertionError(f"Unexpected outbound httpx.Client call: {method} {url_str}")
+
+        def _deny_urllib_urlopen(url, *args, **kwargs):
+            outbound_calls.append(f"urllib.request.urlopen:{url}")
+            raise AssertionError(f"Unexpected outbound urllib call: {url}")
+
+        def _deny_smtp(*args, **kwargs):
+            outbound_calls.append(f"smtplib.SMTP:{args}")
+            raise AssertionError("Unexpected outbound SMTP call")
+
+        def _deny_create_conn(*args, **kwargs):
+            outbound_calls.append(f"socket.create_connection:{args}")
+            raise AssertionError("Unexpected outbound socket.create_connection")
+
+        def _deny_socket_connect(self, address):
+            if _in_socketpair:
+                return _orig_socket_connect(self, address)
+            outbound_calls.append(f"socket.socket.connect:{address}")
+            raise AssertionError(f"Unexpected outbound socket.connect: {address}")
+
+        monkeypatch.setattr(socket, "socketpair", _allow_socketpair)
+        monkeypatch.setattr(httpx.AsyncClient, "request", _deny_httpx_async)
+        monkeypatch.setattr(httpx.Client, "request", _guard_httpx_sync)
+        monkeypatch.setattr(urllib.request, "urlopen", _deny_urllib_urlopen)
+        monkeypatch.setattr(smtplib, "SMTP", _deny_smtp)
+        monkeypatch.setattr(socket, "create_connection", _deny_create_conn)
+        monkeypatch.setattr(socket.socket, "connect", _deny_socket_connect)
+
+        for mod_name in ("requests", "aiohttp"):
+            if mod_name in sys.modules:
+                mod = sys.modules[mod_name]
+                if hasattr(mod, "AsyncClient"):
+                    monkeypatch.setattr(mod.AsyncClient, "request", _deny_httpx_async)
+                if hasattr(mod, "Client"):
+                    monkeypatch.setattr(mod.Client, "request", _guard_httpx_sync)
+                if hasattr(mod, "request"):
+                    monkeypatch.setattr(mod, "request", _guard_httpx_sync)
+
         app = FastAPI()
         app.state.repo = repo
         app.include_router(triggers_router)
@@ -698,39 +766,9 @@ def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch)
                 assert resp.status_code == 201
                 assert resp.json()["dry_run"] is True
 
-        # Arm outbound spies AFTER TestClient setup to block any real HTTP/SMTP/socket calls
-        outbound_calls: list[str] = []
-
-        async def _deny_httpx_async(self, *args, **kwargs):
-            outbound_calls.append(f"httpx.AsyncClient.request:{args}")
-            raise AssertionError("Unexpected outbound httpx.AsyncClient call")
-
-        def _deny_httpx_sync(self, *args, **kwargs):
-            outbound_calls.append(f"httpx.Client.request:{args}")
-            raise AssertionError("Unexpected outbound httpx.Client call")
-
-        def _deny_smtp(*args, **kwargs):
-            outbound_calls.append(f"smtplib.SMTP:{args}")
-            raise AssertionError("Unexpected outbound SMTP call")
-
-        def _deny_create_conn(*args, **kwargs):
-            outbound_calls.append(f"socket.create_connection:{args}")
-            raise AssertionError("Unexpected outbound socket connection")
-
-        monkeypatch.setattr(httpx.AsyncClient, "request", _deny_httpx_async)
-        monkeypatch.setattr(httpx.Client, "request", _deny_httpx_sync)
-        monkeypatch.setattr(smtplib, "SMTP", _deny_smtp)
-        monkeypatch.setattr(socket, "create_connection", _deny_create_conn)
-
-        for mod_name in ("httpx2", "requests", "aiohttp"):
-            if mod_name in sys.modules:
-                mod = sys.modules[mod_name]
-                if hasattr(mod, "AsyncClient"):
-                    monkeypatch.setattr(mod.AsyncClient, "request", _deny_httpx_async)
-                if hasattr(mod, "Client"):
-                    monkeypatch.setattr(mod.Client, "request", _deny_httpx_sync)
-                if hasattr(mod, "request"):
-                    monkeypatch.setattr(mod, "request", _deny_httpx_sync)
+            listed = client.get("/api/triggers")
+            assert listed.status_code == 200
+            assert len(listed.json()) == 4
 
         async def _sink(kind: str, payload: dict[str, Any]) -> None:
             if kind == "candidate_event":

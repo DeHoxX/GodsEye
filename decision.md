@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 41 — Hardening, step 6: Arm trigger outbound spies before trigger creation
+- **Date and time:** 2026-11-28 12:24 IST
+- **Milestone:** Hardening Batch — Step 6 (trigger test)
+- **What changed:**
+  - Updated `test_trigger_rules_never_execute_outbound_calls` in `backend/tests/test_milestone_f_g.py` so network spies (`socket.socket.connect`, `socket.create_connection`, `urllib.request.urlopen`, `smtplib.SMTP`, `httpx.AsyncClient.request`, `httpx.Client.request`, plus `requests`/`aiohttp` if loaded) are armed **before** `TestClient` and `POST /api/triggers`, covering trigger creation -> `GET /api/triggers` -> `EventBus` -> sink.
+- **How it works:**
+  - In-process ASGI `TestClient` calls to `http://testserver` are permitted only when the `httpx.Client` transport is not `httpx.HTTPTransport` (no real TCP/TLS/external HTTP), and `socket.socketpair` is wrapped with a narrow flag for `anyio`'s Windows asyncio event-loop self-pipe; all other `socket.socket.connect` and HTTP/SMTP calls raise `AssertionError`.
+  - Verified failure proof (`data/test_outputs/hardening/step6_fail_proof.txt`) by temporarily adding `urllib.request.urlopen("https://example.invalid/hook")` inside `create_trigger`, which failed immediately with `AssertionError: Unexpected outbound urllib call: https://example.invalid/hook`, then removed it and verified passing (`step6_pass.txt`: `1 passed, 11 deselected in 9.46s`).
+- **Why we did it this way:**
+  - Arming spies only after `POST /api/triggers` left trigger creation and listing unguarded; arming them first closes that gap while keeping in-process ASGI test requests working without real sockets.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_f_g.py -k test_trigger_rules_never_execute_outbound_calls -v`.
+
 ### Entry 40 — Hardening, step 5: Prioritize chat retrieval by event type
 - **Date and time:** 2026-11-28 12:04 IST
 - **Milestone:** Hardening Batch — Step 5 (chat retrieval by event type)
