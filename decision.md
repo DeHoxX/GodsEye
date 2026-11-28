@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 26 — Batch 3 fix, step 5: `.gitignore` rules audit
+- **Date and time:** 2026-11-28 10:04 IST
+- **Milestone:** Batch 3 fix — Step 5 (`.gitignore` Check)
+- **What changed:**
+  - Verified `git show 739fec3 -- .gitignore` and the current `.gitignore` contents. Confirmed no rules were lost other than removing the ineffective Windows-backslash `backend\.env` line and replacing the partial `data/...` rules with `data/`.
+- **How it works:**
+  - Confirmed all five required rules (`backend/.env`, `*.pt`, `*.onnx`, `*.log`, `data/`) remain intact in `.gitignore`.
+- **Why we did it this way:**
+  - Recording the audit completes the Step 1–5 commit trail cleanly with zero changes required to `.gitignore`.
+- **How I can check that it works:**
+  - Run `git show 739fec3 -- .gitignore` and inspect `.gitignore`.
+
 ### Entry 25 — Batch 3 fix, step 4: Model quality comparison (`gemini-3.5-flash-lite` vs `gemini-3.8-flash`)
 - **Date and time:** 2026-11-28 10:03 IST
 - **Milestone:** Batch 3 fix — Step 4 (Report Only, No Code Change)
