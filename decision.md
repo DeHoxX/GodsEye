@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 35 — FPS diagnosis, steps 3–5: Analysis of FPS runs, `dropped_frames`, and VLM image bytes
+- **Date and time:** 2026-11-28 11:47 IST
+- **Milestone:** FPS Diagnosis — Steps 3–5 (Analysis & Code Audit, Diagnosis Only)
+- **What changed:**
+  - Documented the complete Step 3 comparative analysis (`step3_analysis.txt`) across Run A (`20.917` avg FPS, `collapse_sec=never`), Run B (`14.954` avg FPS, `collapse_sec=never`, `cap.read()` `p50=63.85ms`), and Run C (`14.792` avg FPS, `collapse_sec=never`, `cap.read()` `p50=63.86ms`).
+  - Documented Step 4(a): `LatestSlot.put()` (`backend/app/capture/base.py:103-104`) increments `dropped_count += 1` whenever `_item is not None and not _consumed_by_primary`. `PerceptionPipeline` calls `annotated_slot.put()` (`pipeline.py:184`) and `VLMWorker` uses `peek_latest()` (`worker.py:85`) without `mark_consumed=True`, so when no live browser client consumes `annotated_slot.get_latest(..., mark_consumed=True)`, every processed frame increments `annotated_slot.dropped_count`, which `SourceManager._to_public()` (`manager.py:85-88`) sums into `dropped_frames`.
+  - Documented Step 4(b): `PerceptionPipeline` (`pipeline.py:141-149`) passes `render_overlay_and_encode()` (`overlay.py:22-145`) bytes—with emerald bounding boxes (`overlay.py:67`), track ID pills (`overlay.py:84-107`), and HUD text (`overlay.py:109-127`) burned in—to `AnnotatedFramePacket.jpeg_bytes`, which `VLMWorker` passes to `GeminiVLMProvider.describe_scene()` (`gemini.py:88-93`) via `prepare_vlm_jpeg(..., max_side=768, quality=70)`. Saved 3 exact sent JPEGs to `data/test_outputs/fpsdiag/vlm_frame_1.jpg..3.jpg`.
+- **How it works:**
+  - Neither Run A, Run B, nor Run C reproduced the earlier `1.0 FPS` collapse from the previous 180 s webcam run (`05:53 UTC`, when `cap.read()` / capture FPS stayed at `1.0` after `t=120s`). In both Run B and Run C, `cap.read()` accounted for ~`63.85–63.86 ms` (`~99%` of the `64 ms` frame period) and the post-read loop added `<1 ms`, proving the earlier `1.0 FPS` drop was NOT caused by the Python post-read loop or VLM calls in steady state (though the exact trigger of the earlier `1.0 FPS` camera state—such as webcam auto-exposure in darker lighting or `CAP_DSHOW` driver state—was not reproduced in Runs A/B/C and remains an inference).
+- **Why we did it this way:**
+  - Separating proven trace measurements from inference avoids guessing and pinpoints both the `dropped_frames` over-counting bug and the burned-in overlay sent to Gemini for future fix work.
+- **How I can check that it works:**
+  - Inspect `data/test_outputs/fpsdiag/step3_analysis.txt`, `step2_cpu_and_step4_frames.txt`, and `vlm_frame_1.jpg..3.jpg`.
+
 ### Entry 34 — FPS diagnosis, step 2: Add `GODSEYE_CAPTURE_TRACE=1` and run 240s VLM-OFF (B) and VLM-ON (C) webcam traces
 - **Date and time:** 2026-11-28 11:46 IST
 - **Milestone:** FPS Diagnosis — Step 2 (App Capture Trace)
