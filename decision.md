@@ -59,6 +59,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 23 — Batch 3 fix, step 2: Steady-state 60s FPS benchmarks across VLM and chat load
+- **Date and time:** 2026-11-28 09:51 IST
+- **Milestone:** Batch 3 fix — Step 2 (FPS Measurement Only)
+- **What changed:**
+  - Measured three 60-second steady-state runs (65 s total minus initial 5 s warmup) on looped `data/sample_videos/test.mp4` (`12.0 fps`) without modifying capture, detector, or event code:
+    - **(A) VLM enabled (`gemini-3.5-flash-lite`):** `59.86 s`, `719` captured frames (`frame_id` 61 -> 780), **`12.01` avg capture FPS** (`11.91` WS FPS), lowest 5 s window `11.43 FPS` (`55-60s`).
+    - **(B) VLM disabled (`PATCH /api/settings` to `vlm_provider="claude"` with blank `ANTHROPIC_API_KEY`, so `health.status="unhealthy"` short-circuits `VLMWorker._describe_source_once`):** `59.891 s`, `720` captured frames (`frame_id` 61 -> 781), **`12.02` avg capture FPS** (`11.55` WS FPS), lowest 5 s window `11.8 FPS` (`5-10s`).
+    - **(C) VLM enabled + `POST /api/chat/ask` every 5 s (10 concurrent chat queries):** `59.813 s`, `719` captured frames (`frame_id` 61 -> 780), **`12.02` avg capture FPS** (`11.84` WS FPS), lowest 5 s window `11.71 FPS` (`50-55s`).
+  - Investigated the earlier `8.69 FPS` (`343` frames in `39.5 s`) artifact: task logs confirm `task-1275` (`Select-Object -First 30`) exited with code `1` at `12:22:12` immediately before `task-1285` logged `WS error: no close frame received or sent` and `httpx.ConnectError`.
+- **How it works:**
+  - `CaptureWorker._frame_counter` (exposed as `header["frame_id"]` over WebSocket and `/api/sources`) tracks every captured frame independently of `VLMWorker` and HTTP chat requests; restoring `vlm_provider="gemini"` after Run B left configuration unchanged.
+- **Why we did it this way:**
+  - Discarding the first 5 s warmup isolates steady-state capture/detection performance from first-frame YOLO/CUDA kernel initialization and compares cleanly against Entry 7's `12.28 FPS` baseline.
+- **How I can check that it works:**
+  - All three runs averaged `12.01–12.02 FPS` with zero 5-second windows below `11.43 FPS`.
+
 ### Entry 22 — Batch 3 fix, step 1: Short evidence labels (`E1..En`), strict retry, and deterministic chat fallback
 - **Date and time:** 2026-11-28 09:45 IST
 - **Milestone:** Batch 3 fix — Step 1 (Ask-the-Video Citation Grounding)
