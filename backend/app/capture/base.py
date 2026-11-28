@@ -89,18 +89,19 @@ class LatestSlot(Generic[T]):
     read independently without accumulating latency.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, track_drops: bool = True) -> None:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._item: T | None = None
         self._seq: int = 0
         self._consumed_by_primary: bool = True
+        self._track_drops: bool = track_drops
         self.dropped_count: int = 0
 
     def put(self, item: T) -> int:
         """Store the newest item, overwriting any unread previous item."""
         with self._cond:
-            if self._item is not None and not self._consumed_by_primary:
+            if self._track_drops and self._item is not None and not self._consumed_by_primary:
                 self.dropped_count += 1
             self._item = item
             self._seq += 1

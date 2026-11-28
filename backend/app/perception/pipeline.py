@@ -44,7 +44,7 @@ class PerceptionPipeline:
         self.event_engine = event_engine
         self.event_bus = event_bus
         self.module_registry = module_registry
-        self.annotated_slot: LatestSlot[AnnotatedFramePacket] = LatestSlot()
+        self.annotated_slot: LatestSlot[AnnotatedFramePacket] = LatestSlot(track_drops=False)
 
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None

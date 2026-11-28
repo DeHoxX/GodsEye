@@ -80,6 +80,31 @@ def test_latest_slot_drops_stale_frames() -> None:
     assert val == 10
 
 
+def test_no_browser_consumer_does_not_inflate_dropped_frames(tmp_path: Path) -> None:
+    video_path = tmp_path / "no_browser.mp4"
+    _make_dummy_video(video_path, frames=20, fps=20.0)
+    cfg = SourceRuntimeConfig(
+        id="src-no-browser",
+        name="NoBrowser",
+        kind="file",
+        uri=str(video_path),
+        loop_file=True,
+    )
+    cap_worker = CaptureWorker(cfg)
+    pipe = PerceptionPipeline(cfg, cap_worker, _StubDetector())
+    pipe.start()
+    cap_worker.start()
+    try:
+        time.sleep(0.8)
+    finally:
+        pipe.stop()
+        cap_worker.stop()
+
+    assert pipe.annotated_slot.dropped_count == 0
+    assert cap_worker._frame_counter >= 5
+    assert cap_worker.latest_slot.dropped_count < cap_worker._frame_counter
+
+
 def test_mask_uri_credentials() -> None:
     assert (
         mask_uri_credentials("rtsp://admin:SuperSecret@10.0.0.5:554/h264")

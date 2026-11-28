@@ -59,6 +59,22 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 36 — Hardening, step 1: Count only real capture overwrites in `dropped_frames`
+- **Date and time:** 2026-11-28 11:53 IST
+- **Milestone:** Hardening Batch — Step 1 (`dropped_frames`)
+- **What changed:**
+  - Added `track_drops: bool = True` to `LatestSlot.__init__()` in `backend/app/capture/base.py` so slots that do not represent a real loss when no consumer is attached can opt out of incrementing `dropped_count`.
+  - Updated `PerceptionPipeline` (`backend/app/perception/pipeline.py`) to initialize `self.annotated_slot = LatestSlot(track_drops=False)`.
+  - Added `test_no_browser_consumer_does_not_inflate_dropped_frames` in `backend/tests/test_milestone_a.py` (`6 passed in 24.88s`).
+- **How it works:**
+  - `CaptureWorker`'s `raw_slot` keeps `track_drops=True`, so any captured frame overwritten before `PerceptionPipeline` reads it is still counted as a real drop.
+  - `PerceptionPipeline`'s `annotated_slot` has `track_drops=False`, so running with zero browser WebSocket/MJPEG viewers no longer counts every processed frame as dropped.
+  - Verified on a 30-second live run of `data/sample_videos/test.mp4` with no browser open (`data/test_outputs/hardening/step1_evidence.txt`): `dropped_frames` went from `22` (at `t=2s` during YOLO warmup) to `41` (at `t=32s`), i.e., `19` drops over 30 seconds (`~360` frames at `11.93` capture FPS).
+- **Why we did it this way:**
+  - Leaving `annotated_slot` drop-counting enabled made `dropped_frames` climb linearly with total frames whenever no browser was watching, hiding real capture/pipeline backpressure.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_a.py -v` and inspect `data/test_outputs/hardening/step1_evidence.txt`.
+
 ### Entry 35 — FPS diagnosis, steps 3–5: Analysis of FPS runs, `dropped_frames`, and VLM image bytes
 - **Date and time:** 2026-11-28 11:47 IST
 - **Milestone:** FPS Diagnosis — Steps 3–5 (Analysis & Code Audit, Diagnosis Only)
