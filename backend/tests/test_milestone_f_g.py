@@ -181,7 +181,7 @@ def test_chat_time_word_parsing() -> None:
     assert ft is not None and tt == now_ms and ft <= tt
 
 
-def test_chat_grounding_and_no_evidence_and_failures(tmp_path: Path, monkeypatch) -> None:
+def _run_chat_test(tmp_path: Path, monkeypatch, fn) -> None:
     sample_video = Path(__file__).resolve().parents[2] / "data" / "sample_videos" / "test.mp4"
     monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
     monkeypatch.setattr(app_cfg, "db_path", tmp_path / "chat.db")
@@ -192,120 +192,142 @@ def test_chat_grounding_and_no_evidence_and_failures(tmp_path: Path, monkeypatch
             app = FastAPI()
             app.state.repo = repo
             app.include_router(chat_router)
-
-            # 1. Mixed real + fabricated ID/timestamp -> fabricated removed, real preserved
-            mock_mixed = _GroundedMockVLM(return_fake_ids=True)
-            app.state.vlm_worker = _DummyWorker(mock_mixed)
-            with TestClient(app) as client:
-                r1 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
-                assert r1.status_code == 200
-                b1 = r1.json()
-                assert b1["is_ai_generated"] is True
-                assert "may be inaccurate" in b1["disclaimer"]
-                assert [c["id"] for c in b1["citations"]] == ["22222222-2222-2222-2222-222222222222"]
-                assert "deadbeef-0000-0000-0000-000000000000" not in b1["answer"]
-                assert "2099-12-31T23:59:59Z" not in b1["answer"]
-
-            # 2. Only fabricated citations -> retries once, then deterministic fallback cites real events
-            mock_bad = _GroundedMockVLM(only_fake_ids=True)
-            app.state.vlm_worker = _DummyWorker(mock_bad)
-            with TestClient(app) as client:
-                r2 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
-                assert r2.status_code == 200
-                b2 = r2.json()
-                assert mock_bad.qa_calls == 2
-                assert b2["is_ai_generated"] is False
-                assert len(b2["citations"]) >= 1
-                assert b2["citations"][0]["id"] == "11111111-1111-1111-1111-111111111111"
-                assert "person" in b2["answer"].lower()
-                assert "#1" in b2["answer"]
-
-            # 2a. Labels E1/E2 map cleanly to the real event IDs and prompt avoids UUIDs
-            mock_labels = _GroundedMockVLM(
-                custom_result=VLMQueryResult(
-                    answer="Person #1 entered [E2] and was seen in [E1].",
-                    cited_ids=["[E1]", "E2"],
-                )
-            )
-            app.state.vlm_worker = _DummyWorker(mock_labels)
-            with TestClient(app) as client:
-                r2a = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
-                assert r2a.status_code == 200
-                b2a = r2a.json()
-                assert b2a["is_ai_generated"] is True
-                assert [c["id"] for c in b2a["citations"]] == [
-                    "22222222-2222-2222-2222-222222222222",
-                    "11111111-1111-1111-1111-111111111111",
-                ]
-                assert "11111111-1111-1111-1111-111111111111" not in mock_labels.last_prompt
-                assert '"label":"E1"' in mock_labels.last_prompt
-
-            # 2b. Truncated UUID returned by LLM -> strict retry + deterministic fallback with non-empty citations
-            mock_trunc = _GroundedMockVLM(
-                custom_result=VLMQueryResult(
-                    answer="Person entered.",
-                    cited_ids=["abbf9a73-5640-4cba-b737-6714c0eb12"],
-                )
-            )
-            app.state.vlm_worker = _DummyWorker(mock_trunc)
-            with TestClient(app) as client:
-                r2b = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
-                assert r2b.status_code == 200
-                b2b = r2b.json()
-                assert mock_trunc.qa_calls == 2
-                assert b2b["is_ai_generated"] is False
-                assert len(b2b["citations"]) >= 1
-                assert "11111111-1111-1111-1111-111111111111" in [c["id"] for c in b2b["citations"]]
-
-            # 2c. Unmapped label [E999] is dropped while valid [E1] is preserved
-            mock_unmapped = _GroundedMockVLM(
-                custom_result=VLMQueryResult(
-                    answer="Observed in [E1] and [E999].",
-                    cited_ids=["[E1]", "[E999]"],
-                )
-            )
-            app.state.vlm_worker = _DummyWorker(mock_unmapped)
-            with TestClient(app) as client:
-                r2c = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
-                assert r2c.status_code == 200
-                b2c = r2c.json()
-                assert b2c["is_ai_generated"] is True
-                assert [c["id"] for c in b2c["citations"]] == ["22222222-2222-2222-2222-222222222222"]
-                assert "[E999]" not in b2c["answer"]
-
-            # 3. Query with zero matching evidence ('did a car pass by?' / 'when did a red car arrive?') skips LLM entirely
-            mock_spy = _GroundedMockVLM(raise_on_qa=True)
-            app.state.vlm_worker = _DummyWorker(mock_spy)
-            with TestClient(app) as client:
-                r3 = client.post("/api/chat/ask", json={"question": "Did a car pass by?"})
-                assert r3.status_code == 200
-                b3 = r3.json()
-                assert b3["answer"] == NO_EVIDENCE_MESSAGE
-                assert b3["citations"] == []
-                assert mock_spy.qa_called is False
-
-                r3b = client.post("/api/chat/ask", json={"question": "when did a red car arrive?"})
-                assert r3b.status_code == 200
-                b3b = r3b.json()
-                assert b3b["answer"] == NO_EVIDENCE_MESSAGE
-                assert b3b["citations"] == []
-                assert mock_spy.qa_called is False
-
-            # 4. Provider failure when evidence matches returns clean 503
-            app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(raise_on_qa=True))
-            with TestClient(app) as client:
-                r4 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
-                assert r4.status_code == 503
-
-            # 5. Unhealthy provider returns clean 503
-            app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(healthy=False))
-            with TestClient(app) as client:
-                r5 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
-                assert r5.status_code == 503
+            await fn(app)
         finally:
             await db.close()
 
     asyncio.run(_run())
+
+
+def test_chat_grounding_mixed_ids_and_unhealthy_provider(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        # 1. Mixed real + fabricated ID/timestamp -> fabricated removed, real preserved
+        mock_mixed = _GroundedMockVLM(return_fake_ids=True)
+        app.state.vlm_worker = _DummyWorker(mock_mixed)
+        with TestClient(app) as client:
+            r1 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert r1.status_code == 200
+            b1 = r1.json()
+            assert b1["is_ai_generated"] is True
+            assert "may be inaccurate" in b1["disclaimer"]
+            assert [c["id"] for c in b1["citations"]] == ["22222222-2222-2222-2222-222222222222"]
+            assert "deadbeef-0000-0000-0000-000000000000" not in b1["answer"]
+            assert "2099-12-31T23:59:59Z" not in b1["answer"]
+
+        # 2. Only fabricated citations -> retries once, then deterministic fallback cites real events
+        mock_bad = _GroundedMockVLM(only_fake_ids=True)
+        app.state.vlm_worker = _DummyWorker(mock_bad)
+        with TestClient(app) as client:
+            r2 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert r2.status_code == 200
+            b2 = r2.json()
+            assert mock_bad.qa_calls == 2
+            assert b2["is_ai_generated"] is False
+            assert len(b2["citations"]) >= 1
+            assert b2["citations"][0]["id"] == "11111111-1111-1111-1111-111111111111"
+            assert "person" in b2["answer"].lower()
+            assert "#1" in b2["answer"]
+
+        # 4. Provider failure when evidence matches returns clean 503
+        app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(raise_on_qa=True))
+        with TestClient(app) as client:
+            r4 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+            assert r4.status_code == 503
+
+        # 5. Unhealthy provider returns clean 503
+        app.state.vlm_worker = _DummyWorker(_GroundedMockVLM(healthy=False))
+        with TestClient(app) as client:
+            r5 = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+            assert r5.status_code == 503
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_labels_map_to_real_event_ids(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        mock_labels = _GroundedMockVLM(
+            custom_result=VLMQueryResult(
+                answer="Person #1 entered [E2] and was seen in [E1].",
+                cited_ids=["[E1]", "E2"],
+            )
+        )
+        app.state.vlm_worker = _DummyWorker(mock_labels)
+        with TestClient(app) as client:
+            r2a = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert r2a.status_code == 200
+            b2a = r2a.json()
+            assert b2a["is_ai_generated"] is True
+            assert [c["id"] for c in b2a["citations"]] == [
+                "22222222-2222-2222-2222-222222222222",
+                "11111111-1111-1111-1111-111111111111",
+            ]
+            assert "11111111-1111-1111-1111-111111111111" not in mock_labels.last_prompt
+            assert '"label":"E1"' in mock_labels.last_prompt
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_truncated_uuid_triggers_retry_and_deterministic_fallback(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        mock_trunc = _GroundedMockVLM(
+            custom_result=VLMQueryResult(
+                answer="Person entered.",
+                cited_ids=["abbf9a73-5640-4cba-b737-6714c0eb12"],
+            )
+        )
+        app.state.vlm_worker = _DummyWorker(mock_trunc)
+        with TestClient(app) as client:
+            r2b = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert r2b.status_code == 200
+            b2b = r2b.json()
+            assert mock_trunc.qa_calls == 2
+            assert b2b["is_ai_generated"] is False
+            assert len(b2b["citations"]) >= 1
+            assert "11111111-1111-1111-1111-111111111111" in [c["id"] for c in b2b["citations"]]
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_unmapped_label_is_dropped_valid_kept(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        mock_unmapped = _GroundedMockVLM(
+            custom_result=VLMQueryResult(
+                answer="Observed in [E1] and [E999].",
+                cited_ids=["[E1]", "[E999]"],
+            )
+        )
+        app.state.vlm_worker = _DummyWorker(mock_unmapped)
+        with TestClient(app) as client:
+            r2c = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            assert r2c.status_code == 200
+            b2c = r2c.json()
+            assert b2c["is_ai_generated"] is True
+            assert [c["id"] for c in b2c["citations"]] == ["22222222-2222-2222-2222-222222222222"]
+            assert "[E999]" not in b2c["answer"]
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_no_evidence_returns_exact_message_without_llm_call(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        mock_spy = _GroundedMockVLM(raise_on_qa=True)
+        app.state.vlm_worker = _DummyWorker(mock_spy)
+        with TestClient(app) as client:
+            r3 = client.post("/api/chat/ask", json={"question": "Did a car pass by?"})
+            assert r3.status_code == 200
+            b3 = r3.json()
+            assert b3["answer"] == NO_EVIDENCE_MESSAGE
+            assert b3["citations"] == []
+            assert mock_spy.qa_called is False
+
+            r3b = client.post("/api/chat/ask", json={"question": "when did a red car arrive?"})
+            assert r3b.status_code == 200
+            b3b = r3b.json()
+            assert b3b["answer"] == NO_EVIDENCE_MESSAGE
+            assert b3b["citations"] == []
+            assert mock_spy.qa_called is False
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
 
 
 def test_privacy_no_secrets_leaked_and_no_face_recognition(tmp_path: Path, monkeypatch, caplog) -> None:

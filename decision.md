@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 27 — Batch 3 cleanup, step 1: Split chat grounding tests into focused test functions
+- **Date and time:** 2026-11-28 10:32 IST
+- **Milestone:** Batch 3 cleanup — Step 1 (Split Chat Test)
+- **What changed:**
+  - Refactored `backend/tests/test_milestone_f_g.py` by extracting `_run_chat_test()` and splitting `test_chat_grounding_and_no_evidence_and_failures` into five focused tests: `test_chat_grounding_mixed_ids_and_unhealthy_provider`, `test_chat_labels_map_to_real_event_ids`, `test_chat_truncated_uuid_triggers_retry_and_deterministic_fallback`, `test_chat_unmapped_label_is_dropped_valid_kept`, and `test_chat_no_evidence_returns_exact_message_without_llm_call`.
+- **How it works:**
+  - Each test seeds an isolated temporary SQLite database via `_seed_sample_db`, runs only its specific scenario while preserving every existing assertion, and collects/passes cleanly (`22 passed` across `backend/tests`).
+- **Why we did it this way:**
+  - Isolating each grounding and fallback behavior into its own named pytest function makes failures immediately pinpointable in CI and prepares cleanly for Step 2's provider-failure test.
+- **How I can check that it works:**
+  - Run `.venv\Scripts\python.exe -m pytest --collect-only -q` and `.venv\Scripts\python.exe -m pytest -q` in `backend/`.
+
 ### Entry 26 — Batch 3 fix, step 5: `.gitignore` rules audit
 - **Date and time:** 2026-11-28 10:04 IST
 - **Milestone:** Batch 3 fix — Step 5 (`.gitignore` Check)
