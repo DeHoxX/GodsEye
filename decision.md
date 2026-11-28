@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 25 — Batch 3 fix, step 4: Model quality comparison (`gemini-3.5-flash-lite` vs `gemini-3.8-flash`)
+- **Date and time:** 2026-11-28 10:03 IST
+- **Milestone:** Batch 3 fix — Step 4 (Report Only, No Code Change)
+- **What changed:**
+  - Compared `gemini-3.5-flash-lite` and `gemini-3.8-flash` on 5 frames from `data/sample_videos/test.mp4` (`[50, 200, 240, 350, 355]`, true people counts `1, 2, 2, 3, 3` visually verified) using identical compressed frames (`<=768 px` Q70) and identical `build_scene_prompt()` text.
+- **How it works:**
+  - `gemini-3.5-flash-lite` succeeded on `5/5` frames (`1,452–2,163 ms`, avg `1,780.8 ms`) and reported the exact true people count on all `5/5` frames.
+  - `gemini-3.8-flash` failed with `503 UNAVAILABLE` (high demand) on `4/5` frames (`50, 200, 350, 355`) and succeeded only on frame `240` at `53,812 ms`, returning a truncated sentence (`"Two people are visible near"`) after hidden thinking tokens exhausted `max_output_tokens=120`.
+- **Why we did it this way:**
+  - Evaluating both models under identical inputs and latency caps confirms `gemini-3.5-flash-lite` remains the right default model in `backend/.env` and `gemini.py`.
+- **How I can check that it works:**
+  - `gemini-3.5-flash-lite` remains active in `backend/.env` with no application code changes.
+
 ### Entry 24 — Batch 3 fix, step 3: Fresh-clone verification, README fixes, and trigger test isolation fix
 - **Date and time:** 2026-11-28 10:01 IST
 - **Milestone:** Batch 3 fix — Step 3 (Fresh-Clone Verification)
