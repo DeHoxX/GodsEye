@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 46 — Model comparison, step 1: Compare clean-frame counts without detector hints
+- **What:** Measured `gemini-3.5-flash-lite` (configured Model A) against `gemini-3.5-flash` (non-lite Model B) on 8 clean frames (`[5, 50, 120, 200, 240, 300, 350, 355]`, `truth_status=UNVERIFIED`) from `data/sample_videos/test.mp4` without detector counts in the prompt (`P1` production prompt minus `Detections`, `P2` integer count x2).
+- **How:** Extracted clean JPEGs via `encode_raw_jpeg` (`768x432`), used the Gemini SDK settings from `backend/app/vlm/providers/gemini.py` (`prepare_vlm_jpeg` 768/70, `max_output_tokens=120`, `temperature=0.2`, `MEDIA_RESOLUTION_LOW`, `MINIMAL` thinking), and wrote raw logs, results JSONL, and analysis tables under `data/test_outputs/model_compare/`.
+- **Why:** To test whether the VLM can accurately count and describe people from raw frames alone without detector-count hints. `gemini-3.5-flash-lite` succeeded on 24/24 calls (6/6 vs candidate truth on frames `5, 50, 200, 240, 350, 355`; 0 repeat disagreements; `1402.8 ms` avg latency; `0` reported on frames `120` and `300`). `gemini-3.5-flash` had `0/24` HTTP 200 calls (`5` failed after retries with `TimeoutError`/`503`/`429` Free Tier limit `20` and `19` logged as `NOT DONE` without silent fallback). No `backend/app` or `frontend` files were changed.
+
 ### Entry 45 — FPS follow-up, step 3: Record final full test and build verification
 - **Date and time:** 2026-11-28 21:24 IST
 - **Milestone:** FPS Follow-Up — Step 3
