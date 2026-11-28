@@ -51,12 +51,16 @@ class _GroundedMockVLM(VLMProvider):
         raise_on_qa: bool = False,
         return_fake_ids: bool = False,
         only_fake_ids: bool = False,
+        custom_result: VLMQueryResult | None = None,
     ) -> None:
         self.healthy = healthy
         self.raise_on_qa = raise_on_qa
         self.return_fake_ids = return_fake_ids
         self.only_fake_ids = only_fake_ids
+        self.custom_result = custom_result
         self.qa_called = False
+        self.qa_calls = 0
+        self.last_prompt = ""
 
     async def describe_scene(
         self,
@@ -78,10 +82,18 @@ class _GroundedMockVLM(VLMProvider):
         self,
         question: str,
         context_items: list[ChatContextItem],
+        *,
+        strict_retry: bool = False,
     ) -> VLMQueryResult:
+        from app.vlm.base import build_qa_prompt
+
         self.qa_called = True
+        self.qa_calls += 1
+        self.last_prompt = build_qa_prompt(question, context_items, strict_retry=strict_retry)
         if self.raise_on_qa:
             raise RuntimeError("Simulated provider outage")
+        if self.custom_result is not None:
+            return self.custom_result
         first = context_items[0]
         if self.only_fake_ids:
             return VLMQueryResult(
@@ -194,17 +206,74 @@ def test_chat_grounding_and_no_evidence_and_failures(tmp_path: Path, monkeypatch
                 assert "deadbeef-0000-0000-0000-000000000000" not in b1["answer"]
                 assert "2099-12-31T23:59:59Z" not in b1["answer"]
 
-            # 2. Only fabricated citations -> rejected cleanly with no-evidence message
+            # 2. Only fabricated citations -> retries once, then deterministic fallback cites real events
             mock_bad = _GroundedMockVLM(only_fake_ids=True)
             app.state.vlm_worker = _DummyWorker(mock_bad)
             with TestClient(app) as client:
                 r2 = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
                 assert r2.status_code == 200
                 b2 = r2.json()
-                assert b2["answer"] == NO_EVIDENCE_MESSAGE
-                assert b2["citations"] == []
+                assert mock_bad.qa_calls == 2
+                assert b2["is_ai_generated"] is False
+                assert len(b2["citations"]) >= 1
+                assert b2["citations"][0]["id"] == "11111111-1111-1111-1111-111111111111"
+                assert "person" in b2["answer"].lower()
+                assert "#1" in b2["answer"]
 
-            # 3. Query with zero matching evidence ('did a car pass by?') skips LLM entirely
+            # 2a. Labels E1/E2 map cleanly to the real event IDs and prompt avoids UUIDs
+            mock_labels = _GroundedMockVLM(
+                custom_result=VLMQueryResult(
+                    answer="Person #1 entered [E2] and was seen in [E1].",
+                    cited_ids=["[E1]", "E2"],
+                )
+            )
+            app.state.vlm_worker = _DummyWorker(mock_labels)
+            with TestClient(app) as client:
+                r2a = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+                assert r2a.status_code == 200
+                b2a = r2a.json()
+                assert b2a["is_ai_generated"] is True
+                assert [c["id"] for c in b2a["citations"]] == [
+                    "22222222-2222-2222-2222-222222222222",
+                    "11111111-1111-1111-1111-111111111111",
+                ]
+                assert "11111111-1111-1111-1111-111111111111" not in mock_labels.last_prompt
+                assert '"label":"E1"' in mock_labels.last_prompt
+
+            # 2b. Truncated UUID returned by LLM -> strict retry + deterministic fallback with non-empty citations
+            mock_trunc = _GroundedMockVLM(
+                custom_result=VLMQueryResult(
+                    answer="Person entered.",
+                    cited_ids=["abbf9a73-5640-4cba-b737-6714c0eb12"],
+                )
+            )
+            app.state.vlm_worker = _DummyWorker(mock_trunc)
+            with TestClient(app) as client:
+                r2b = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+                assert r2b.status_code == 200
+                b2b = r2b.json()
+                assert mock_trunc.qa_calls == 2
+                assert b2b["is_ai_generated"] is False
+                assert len(b2b["citations"]) >= 1
+                assert "11111111-1111-1111-1111-111111111111" in [c["id"] for c in b2b["citations"]]
+
+            # 2c. Unmapped label [E999] is dropped while valid [E1] is preserved
+            mock_unmapped = _GroundedMockVLM(
+                custom_result=VLMQueryResult(
+                    answer="Observed in [E1] and [E999].",
+                    cited_ids=["[E1]", "[E999]"],
+                )
+            )
+            app.state.vlm_worker = _DummyWorker(mock_unmapped)
+            with TestClient(app) as client:
+                r2c = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+                assert r2c.status_code == 200
+                b2c = r2c.json()
+                assert b2c["is_ai_generated"] is True
+                assert [c["id"] for c in b2c["citations"]] == ["22222222-2222-2222-2222-222222222222"]
+                assert "[E999]" not in b2c["answer"]
+
+            # 3. Query with zero matching evidence ('did a car pass by?' / 'when did a red car arrive?') skips LLM entirely
             mock_spy = _GroundedMockVLM(raise_on_qa=True)
             app.state.vlm_worker = _DummyWorker(mock_spy)
             with TestClient(app) as client:
@@ -213,6 +282,13 @@ def test_chat_grounding_and_no_evidence_and_failures(tmp_path: Path, monkeypatch
                 b3 = r3.json()
                 assert b3["answer"] == NO_EVIDENCE_MESSAGE
                 assert b3["citations"] == []
+                assert mock_spy.qa_called is False
+
+                r3b = client.post("/api/chat/ask", json={"question": "when did a red car arrive?"})
+                assert r3b.status_code == 200
+                b3b = r3b.json()
+                assert b3b["answer"] == NO_EVIDENCE_MESSAGE
+                assert b3b["citations"] == []
                 assert mock_spy.qa_called is False
 
             # 4. Provider failure when evidence matches returns clean 503

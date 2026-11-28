@@ -59,6 +59,26 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 22 — Batch 3 fix, step 1: Short evidence labels (`E1..En`), strict retry, and deterministic chat fallback
+- **Date and time:** 2026-11-28 09:45 IST
+- **Milestone:** Batch 3 fix — Step 1 (Ask-the-Video Citation Grounding)
+- **What changed:**
+  - Updated `build_qa_prompt()` and `ChatAskResponse` in `backend/app/vlm/base.py`, plus `answer_query()` in `backend/app/vlm/providers/gemini.py`, `claude.py`, and `qwen_local.py` (added `strict_retry` support and raised `max_output_tokens` from `260` to `512`).
+  - Updated `backend/app/api/routes_chat.py` (`enforce_grounding`, `build_deterministic_fallback`, `_has_relevant_evidence`, and `ask_video_chat`).
+  - Updated `frontend/src/types/api.ts` (`ChatAskResponse.is_ai_generated: boolean`) and `frontend/src/pages/EventsSearchPage.tsx` (`data-testid="chat-citation-chip"` and non-AI badge for deterministic fallback answers).
+  - Updated and expanded `backend/tests/test_milestone_f_g.py` to test label mapping (`E1..En` -> real UUIDs), truncated-UUID retry + deterministic fallback, unmapped-label dropping (`[E999]`), and whole-word entity matching (`"when did a red car arrive?"` skips LLM).
+- **How it works:**
+  - Live reproduction confirmed two failures in the prior implementation: (1) asking `"when did someone enter the room?"` exceeded `max_output_tokens=260` while echoing long 36-char UUIDs, truncating the JSON mid-UUID so `enforce_grounding()` produced `citations: []`; (2) `_item_matches_terms()` used substring matching, so `"red"` matched inside `"entered"` on `"when did a red car arrive?"`.
+  - `build_label_map()` assigns compact sequential labels (`E1`, `E2`, ...) to the retrieved items before building the LLM prompt, removing UUIDs from the prompt entirely. `enforce_grounding()` maps valid `[E1]` / `E1` citations back to real UUIDs and silently drops any label outside the map.
+  - If retrieved evidence exists for the question and valid citations remain `0` after the initial LLM call, `ask_video_chat()` retries once with a stricter instruction; if still `0`, `build_deterministic_fallback()` constructs a non-AI summary (`is_ai_generated: false`) containing count, classes, track IDs, and timestamps alongside verified citations so questions with retrieved evidence never return `citations: []`.
+  - `_has_relevant_evidence()` uses regex word-boundary matching and distinguishes action verbs (`arrive`, `enter`) from entity nouns (`red`, `car`), ensuring absent entities return `"No matching evidence found in the recorded events"` with zero LLM calls.
+- **Why we did it this way:**
+  - Short labels save prompt/output tokens and eliminate mid-UUID JSON truncation, while a 1-shot retry plus deterministic fallback guarantees citation completeness even when an external LLM misformats its response.
+- **What we tried or rejected, and why:**
+  - *Only raising `max_output_tokens` while keeping 36-char UUIDs in the prompt:* Rejected because LLMs can still mistype or truncate UUIDs, and short `E1..En` labels make prompt grounding simpler and cheaper.
+- **How I can check that it works:**
+  - Run `e:\GodsEye\backend\.venv\Scripts\python.exe -m pytest -v` (`18 passed`), inspect `POST /api/chat/ask` for `"when did someone enter the room?"` and `"when did a red car arrive?"`, and inspect `data/test_outputs/chat_citations.png`.
+
 ### Entry 21 — Step 5: `.gitignore` fixed to ignore `data/`; Batch 3 live evidence run
 - **Date and time:** 2026-11-27 12:24 IST
 - **Milestone:** Step 5 — `.gitignore` cleanup and Batch 3 evidence collection

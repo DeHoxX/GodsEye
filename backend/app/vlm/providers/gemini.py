@@ -140,15 +140,17 @@ class GeminiVLMProvider(VLMProvider):
         self,
         question: str,
         context_items: list[ChatContextItem],
+        *,
+        strict_retry: bool = False,
     ) -> VLMQueryResult:
         api_key, model = self._current_credentials()
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured")
 
-        prompt = build_qa_prompt(question, context_items)
+        prompt = build_qa_prompt(question, context_items, strict_retry=strict_retry)
         client = self._get_client(api_key)
         cfg = types.GenerateContentConfig(
-            max_output_tokens=260,
+            max_output_tokens=512,
             temperature=0.1,
             response_mime_type="application/json",
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
@@ -162,7 +164,7 @@ class GeminiVLMProvider(VLMProvider):
         except genai_errors.ClientError as exc:
             if "Thinking level" in str(exc) or "thinking" in str(exc).lower():
                 fallback_cfg = types.GenerateContentConfig(
-                    max_output_tokens=260,
+                    max_output_tokens=512,
                     temperature=0.1,
                     response_mime_type="application/json",
                 )

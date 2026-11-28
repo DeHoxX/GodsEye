@@ -340,7 +340,11 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources, hea
               <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
                 Grounded Response
               </span>
-              <AIDisclaimerBadge text={chatResult.disclaimer} />
+              {chatResult.is_ai_generated ? (
+                <AIDisclaimerBadge text={chatResult.disclaimer} />
+              ) : (
+                <Badge tone="emerald">Deterministic Event Log · Non-AI</Badge>
+              )}
             </div>
             <p className="text-sm leading-relaxed text-[var(--text-primary)]">
               {chatResult.answer}
@@ -355,6 +359,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources, hea
                   {chatResult.citations.map((cit) => (
                     <button
                       key={cit.id}
+                      data-testid="chat-citation-chip"
                       type="button"
                       onClick={() => void handleJumpToCitation(cit)}
                       className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-left transition-colors hover:border-[var(--accent-lime)] hover:bg-[var(--bg-elevated)] cursor-pointer"

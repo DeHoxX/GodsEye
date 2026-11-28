@@ -216,6 +216,6 @@ export interface ChatAskRequest {
 export interface ChatAskResponse {
   answer: string;
   citations: ChatCitation[];
-  is_ai_generated: true;
+  is_ai_generated: boolean;
   disclaimer: string;
 }

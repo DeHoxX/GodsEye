@@ -121,16 +121,18 @@ class ClaudeVLMProvider(VLMProvider):
         self,
         question: str,
         context_items: list[ChatContextItem],
+        *,
+        strict_retry: bool = False,
     ) -> VLMQueryResult:
         api_key, model = self._current_credentials()
         if not api_key:
             raise RuntimeError("ANTHROPIC_API_KEY is not configured")
 
-        prompt = build_qa_prompt(question, context_items)
+        prompt = build_qa_prompt(question, context_items, strict_retry=strict_retry)
         client = AsyncAnthropic(api_key=api_key)
         message = await client.messages.create(
             model=model,
-            max_tokens=260,
+            max_tokens=512,
             messages=[{"role": "user", "content": prompt}],
         )
         text_parts = [

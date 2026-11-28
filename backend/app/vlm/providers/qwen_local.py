@@ -128,13 +128,15 @@ class QwenLocalVLMProvider(VLMProvider):
         self,
         question: str,
         context_items: list[ChatContextItem],
+        *,
+        strict_retry: bool = False,
     ) -> VLMQueryResult:
         base_url, model = self._current_config()
-        prompt = build_qa_prompt(question, context_items)
+        prompt = build_qa_prompt(question, context_items, strict_retry=strict_retry)
         payload = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": 260,
+            "max_tokens": 512,
         }
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(f"{base_url}/chat/completions", json=payload)

@@ -98,11 +98,11 @@ class ChatAskRequest(BaseModel):
 
 
 class ChatAskResponse(BaseModel):
-    """Grounded chat response with verified citations and mandatory AI disclaimer."""
+    """Grounded chat response with verified citations and explicit AI flag."""
 
     answer: str
     citations: list[ChatCitation] = Field(default_factory=list)
-    is_ai_generated: Literal[True] = True
+    is_ai_generated: bool = True
     disclaimer: str = AI_DISCLAIMER
 
 
@@ -171,27 +171,49 @@ def build_scene_prompt(
     )
 
 
-def build_qa_prompt(question: str, context_items: list[ChatContextItem]) -> str:
-    """Build a strict grounded Q&A prompt instructing the model to cite exact item IDs."""
+def build_label_map(context_items: list[ChatContextItem]) -> dict[str, ChatContextItem]:
+    """Assign sequential short labels E1, E2, ... to retrieved evidence items."""
+    return {f"E{idx}": item for idx, item in enumerate(context_items, start=1)}
+
+
+def build_qa_prompt(
+    question: str,
+    context_items: list[ChatContextItem],
+    *,
+    strict_retry: bool = False,
+) -> str:
+    """Build a strict grounded Q&A prompt using short E1, E2, ... evidence labels."""
+    label_map = build_label_map(context_items)
     records = [
         {
-            "id": item.id,
+            "label": label,
             "timestamp": item.timestamp,
             "type": item.type,
             "text": item.text,
             "source": item.source,
         }
-        for item in context_items
+        for label, item in label_map.items()
     ]
     records_json = json.dumps(records, separators=(",", ":"))
+    strict_note = (
+        "\nIMPORTANT RETRY REQUIREMENT: Your previous answer did not include any valid evidence labels. "
+        "You MUST cite at least one valid label from the retrieved list (for example \"[E1]\") inside "
+        "\"cited_ids\" if any retrieved item supports your answer.\n"
+        if strict_retry
+        else ""
+    )
     return (
         "You answer questions about recorded security camera events using ONLY the retrieved JSON items below.\n"
+        "Each item has a short evidence label such as E1, E2, E3.\n"
         "Strict rules:\n"
-        "1. Only state facts supported by the retrieved items; never invent events, timestamps, or IDs.\n"
-        "2. Respond as valid JSON with keys \"answer\" (concise 1-3 sentence plain-English answer mentioning timestamps) "
-        "and \"cited_ids\" (array of exact item \"id\" strings from the retrieved list).\n"
-        "3. If the items do not answer the question, reply with "
-        f"\"answer\": \"{NO_EVIDENCE_MESSAGE}\" and \"cited_ids\": [].\n\n"
+        "1. Only state facts supported by the retrieved items; never invent events, timestamps, or labels.\n"
+        "2. Cite supporting items using their short labels like [E1], [E2] in your answer AND include those "
+        "labels (e.g. [\"E1\", \"E2\"]) in \"cited_ids\". Never output UUIDs.\n"
+        "3. Respond as valid JSON with keys \"answer\" (concise 1-3 sentence plain-English answer mentioning timestamps) "
+        "and \"cited_ids\" (array of exact label strings like \"E1\" from the retrieved list).\n"
+        "4. If none of the items relate to the question, reply with "
+        f"\"answer\": \"{NO_EVIDENCE_MESSAGE}\" and \"cited_ids\": [].\n"
+        f"{strict_note}\n"
         f"Question: {question}\n"
         f"Retrieved items: {records_json}"
     )
@@ -208,7 +230,9 @@ def parse_qa_json_response(raw_text: str) -> VLMQueryResult:
         parsed = json.loads(cleaned)
         if isinstance(parsed, dict):
             answer = str(parsed.get("answer") or "").strip() or NO_EVIDENCE_MESSAGE
-            raw_ids = parsed.get("cited_ids") or []
+            raw_ids = parsed.get("cited_ids")
+            if raw_ids is None:
+                raw_ids = parsed.get("cited_labels") or parsed.get("citations") or []
             cited_ids = [str(cid).strip() for cid in raw_ids if str(cid).strip()]
             return VLMQueryResult(answer=answer, cited_ids=cited_ids)
     except Exception:
