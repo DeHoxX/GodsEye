@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 32 — Webcam test: record 180-second live webcam measurement results
+- **Date and time:** 2026-11-28 11:26 IST
+- **Milestone:** Webcam Measurement Run (Measurement Only, Zero Code Changes)
+- **What changed:**
+  - Added Entry 32 to `decision.md` recording the live webcam probe, 180-second timed run metrics, GPU telemetry, and event/description schedule audit. No application code was modified.
+- **How it works:**
+  - Probed indices `0..3` with OpenCV (`CAP_DSHOW` and default backend); index `0` opened at `640x480` (`frame_read=True`).
+  - Registered `Webcam 0` (`kind="webcam"`, `uri="0"`) via `POST /api/sources`, confirmed `/api/health` (`vlm_status="healthy"`, `gemini-3.5-flash-lite`, `cuda:0` GTX 1650), ran a 10 s warmup + 180 s timed test (`EMPTY` / `WALKING` / `SITTING_STILL` / `EMPTY`), and queried `data/godseye.db` read-only.
+  - Measured across 36 5-second samples: `avg_capture_fps=6.9575`, `lowest_5s_capture_fps=1`, `avg_detection_fps=6.7933`, `lowest_5s_detection_fps=1`, `total_dropped_frames_during_180s=1163` (`624` -> `1787`), GPU `296 MiB / 33%` at `t=60s` and `247 MiB / 9%` at `t=120s`, `8` events and `48` scene descriptions (`7` person-count mismatches where `det_person=0` while the VLM summary described a person).
+- **Why we did it this way:**
+  - Running a controlled, measurement-only 180 s webcam benchmark with raw file logs under `data/test_outputs/webcam/` documents real hardware camera behavior and detector-vs-VLM alignment without altering production code.
+- **How I can check that it works:**
+  - Inspect the raw logs under `data/test_outputs/webcam/` (`step1_camera_probe.txt`, `step2_source_and_health.txt`, `step3_metrics_5s.txt`, `step3_summary.txt`, `step3_nvidia_smi.txt`, `step4_db_query.txt`).
+
 ### Entry 31 — Batch 3 cleanup, step 5: Timestamp VLM scene descriptions at frame capture time
 - **Date and time:** 2026-11-28 10:42 IST
 - **Milestone:** Batch 3 cleanup — Step 5 (Description Timestamp Alignment)
