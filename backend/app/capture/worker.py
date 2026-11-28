@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import sys
 import threading
@@ -172,7 +173,8 @@ class CaptureWorker:
             backoff_idx = 0
             self._set_state("connected", None)
             frame_interval = (1.0 / target_fps) if target_fps > 0.0 else 0.0
-            next_due = time.monotonic()
+            next_due: float | None = None
+            emit_window: deque[float] = deque()
             last_emit_ts: float | None = None
 
             trace_fp = None
@@ -211,7 +213,6 @@ class CaptureWorker:
                                 ok_loop, frame_loop = cap.read()
                                 if ok_loop and frame_loop is not None:
                                     frame = frame_loop
-                                    next_due = time.monotonic()
                                 else:
                                     # Reopen file if backend codec does not seek cleanly.
                                     break
@@ -230,13 +231,32 @@ class CaptureWorker:
 
                     now_mono = time.monotonic()
                     if frame_interval > 0.0:
+                        if next_due is None:
+                            next_due = now_mono
                         sleep_for = next_due - now_mono
                         if sleep_for > 0.0:
                             if self._stop_event.wait(timeout=sleep_for):
                                 return
                             now_mono = time.monotonic()
-                        # Advance cleanly without burst catch-up after long stalls.
-                        next_due = max(next_due + frame_interval, now_mono)
+
+                        # Cap sliding 1.0s window to <= ceil(source_fps) + 1 frames.
+                        max_frames_1s = max(2, int(math.ceil(target_fps)) + 1)
+                        while emit_window and (now_mono - emit_window[0]) >= 1.0:
+                            emit_window.popleft()
+                        while len(emit_window) >= max_frames_1s:
+                            window_wait = (emit_window[0] + 1.0) - now_mono
+                            if window_wait > 0.0:
+                                if self._stop_event.wait(timeout=window_wait):
+                                    return
+                                now_mono = time.monotonic()
+                            while emit_window and (now_mono - emit_window[0]) >= 1.0:
+                                emit_window.popleft()
+
+                        # Advance without catch-up bursts after slow reads, stalls, or loop seeks.
+                        next_due = next_due + frame_interval
+                        if next_due < now_mono + 0.5 * frame_interval:
+                            next_due = now_mono + frame_interval
+                        emit_window.append(now_mono)
 
                     self._frame_counter += 1
                     h, w = frame.shape[:2]

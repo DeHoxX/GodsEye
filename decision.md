@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 44 — FPS follow-up, step 2: Fix file-loop and post-stall burst pacing
+- **Date and time:** 2026-11-28 21:22 IST
+- **Milestone:** FPS Follow-Up — Step 2
+- **What changed:**
+  - Updated `CaptureWorker._run_loop()` in `backend/app/capture/worker.py`: initialized `next_due = None` instead of `time.monotonic()` before the first read, removed the `next_due = time.monotonic()` reset on `loop_file` restart, changed delayed-frame recovery from `max(next_due + frame_interval, now_mono)` to `if next_due < now_mono + 0.5 * frame_interval: next_due = now_mono + frame_interval`, and added a 1.0 s sliding `emit_window` cap (`<= ceil(target_fps) + 1` frames).
+  - Added `test_file_capture_loop_and_stall_do_not_burst_over_source_fps` in `backend/tests/test_milestone_a.py` (`step2e_test_before_fix.txt` failed with `0.00 ms` bursts at stall/loop boundaries; `step2e_test_after_fix.txt` passed in `17.78 s`).
+- **How it works:**
+  - Across three 90 s traced runs (`step2c_analysis.txt`), overall throughput was `12.01–12.04` FPS, but resetting `next_due = time.monotonic()` at loop boundaries (`frame % 360 == 1..2`) and setting `next_due = now_mono` after stalls caused `0–10 ms` double-frame emissions (`14` frames in `1 s` windows, spiking `/api/sources` EMA `capture_fps` up to `19.72`).
+  - Removing the loop reset, scheduling stalled frames at `now_mono + frame_interval`, and enforcing the 1.0 s window cap eliminated bursts: a post-fix 60 s run (`step2f_post60_analysis.txt`) measured `11.9330` FPS (`min_emit_gap_ms=47`, max `13` frames in any `1 s` window, `/api/sources` `capture_fps` max `12.63`, final `12.02`).
+- **Why we did it this way:**
+  - Keeps true steady-state 12 FPS pacing intact while guaranteeing neither loop restarts nor OS/decode stalls create catch-up bursts or `17+ FPS` EMA spikes.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_a.py -k test_file_capture_loop_and_stall_do_not_burst_over_source_fps -v` and inspect `data/test_outputs/fps_followup/step2f_post60_analysis.txt`.
+
 ### Entry 43 — FPS follow-up, step 1: Strictly assert all `20` `"entered"` events are retrieved
 - **Date and time:** 2026-11-28 21:07 IST
 - **Milestone:** FPS Follow-Up — Step 1

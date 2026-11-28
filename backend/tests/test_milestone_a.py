@@ -332,3 +332,84 @@ def test_slow_webcam_read_logs_throttled_warning_and_updates_p95(caplog, monkeyp
     public = mgr._to_public(_ManagedSource(config=cfg, capture=worker, pipeline=None))
     assert public.last_read_ms == worker.last_read_ms
     assert public.read_ms_p95 == worker.read_ms_p95
+
+
+def test_file_capture_loop_and_stall_do_not_burst_over_source_fps(monkeypatch) -> None:
+    import numpy as np
+    from app.capture.worker import CaptureWorker
+
+    class _LoopingStallingFileCap:
+        def __init__(self) -> None:
+            self.pos = 0
+            self.total_reads = 0
+
+        def isOpened(self) -> bool:
+            return True
+
+        def set(self, prop, value) -> bool:
+            if int(prop) == 1:  # cv2.CAP_PROP_POS_FRAMES == 1
+                self.pos = int(value)
+            return True
+
+        def get(self, prop) -> float:
+            return 12.0
+
+        def read(self):
+            self.total_reads += 1
+            # Simulate a 250ms stall on read #5 and EOF loop every 8 frames
+            if self.total_reads == 5:
+                time.sleep(0.25)
+            if self.pos >= 8:
+                return False, None
+            self.pos += 1
+            return True, np.zeros((120, 160, 3), dtype=np.uint8)
+
+        def release(self) -> None:
+            pass
+
+    cfg = SourceRuntimeConfig(
+        id="file-pacing-test",
+        name="File Pacing Test",
+        kind="file",
+        uri="dummy_12fps.mp4",
+        enabled=True,
+        loop_file=True,
+    )
+    worker = CaptureWorker(cfg)
+    fake_cap = _LoopingStallingFileCap()
+    monkeypatch.setattr(worker, "_open_capture", lambda: (fake_cap, 12.0, None))
+
+    emit_times: list[float] = []
+    max_reported_fps = 0.0
+    orig_put = worker.latest_slot.put
+
+    def _recording_put(item) -> None:
+        nonlocal max_reported_fps
+        emit_times.append(item.timestamp_mono)
+        max_reported_fps = max(max_reported_fps, worker.capture_fps)
+        orig_put(item)
+
+    monkeypatch.setattr(worker.latest_slot, "put", _recording_put)
+
+    worker.start()
+    deadline = time.monotonic() + 3.5
+    while len(emit_times) < 26 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    worker.stop()
+
+    assert len(emit_times) >= 24, f"Expected >=24 frames, got {len(emit_times)}"
+
+    intervals = [emit_times[i] - emit_times[i - 1] for i in range(1, len(emit_times))]
+    min_interval = min(intervals)
+    # No catch-up or loop-restart burst (<40ms for 12 FPS == 83.3ms frame interval)
+    assert min_interval >= 0.04, f"Detected burst interval {min_interval * 1000:.2f} ms; intervals={intervals}"
+
+    # Never exceed source FPS (12) + 1 = 13 frames in any 1.0s sliding window
+    max_in_1s = 0
+    left = 0
+    for right in range(len(emit_times)):
+        while emit_times[right] - emit_times[left] >= 1.0:
+            left += 1
+        max_in_1s = max(max_in_1s, right - left + 1)
+    assert max_in_1s <= 13, f"Exceeded 13 frames in a 1.0s window: {max_in_1s}"
+    assert max_reported_fps <= 14.5, f"capture_fps EMA spiked to {max_reported_fps:.2f}"
