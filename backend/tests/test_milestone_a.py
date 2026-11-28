@@ -263,3 +263,72 @@ def test_api_sources_and_ws_stream(tmp_path: Path) -> None:
 
         deleted = client.delete(f"/api/sources/{source_id}")
         assert deleted.status_code == 204
+
+
+def test_slow_webcam_read_logs_throttled_warning_and_updates_p95(caplog, monkeypatch) -> None:
+    import logging
+    import numpy as np
+    from app.capture.manager import SourceManager, _ManagedSource
+    from app.capture.worker import CaptureWorker
+
+    class _FakeSlowWebcamCap:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def isOpened(self) -> bool:
+            return True
+
+        def set(self, prop, value) -> bool:
+            return True
+
+        def get(self, prop) -> float:
+            return 30.0
+
+        def read(self):
+            self.calls += 1
+            if self.calls in (2, 3):
+                # Trigger >500ms twice within <10s to verify throttling to 1 warning
+                time.sleep(0.6)
+            else:
+                time.sleep(0.01)
+            return True, np.zeros((240, 320, 3), dtype=np.uint8)
+
+        def release(self) -> None:
+            pass
+
+    cfg = SourceRuntimeConfig(
+        id="webcam-slow-test",
+        name="Slow Webcam",
+        kind="webcam",
+        uri="0",
+        enabled=True,
+    )
+    worker = CaptureWorker(cfg)
+    fake_cap = _FakeSlowWebcamCap()
+    monkeypatch.setattr(worker, "_open_capture", lambda: (fake_cap, 30.0, None))
+
+    with caplog.at_level(logging.WARNING, logger="app.capture.worker"):
+        worker.start()
+        deadline = time.monotonic() + 5.0
+        while fake_cap.calls < 5 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        worker.stop()
+
+    slow_warnings = [
+        rec for rec in caplog.records
+        if rec.levelno == logging.WARNING and "Slow cap.read()" in rec.getMessage()
+    ]
+    assert len(slow_warnings) == 1
+    msg = slow_warnings[0].getMessage()
+    assert "webcam-slow-test" in msg
+    assert "ms" in msg
+    assert "frame #2" in msg
+
+    assert worker.last_read_ms is not None
+    assert worker.read_ms_p95 is not None
+    assert worker.read_ms_p95 >= 500.0
+
+    mgr = SourceManager(detector=_StubDetector())
+    public = mgr._to_public(_ManagedSource(config=cfg, capture=worker, pipeline=None))
+    assert public.last_read_ms == worker.last_read_ms
+    assert public.read_ms_p95 == worker.read_ms_p95

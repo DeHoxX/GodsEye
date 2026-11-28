@@ -104,6 +104,8 @@ class SourceManager:
             dropped_frames=dropped,
             reconnect_attempts=cap.reconnect_attempts if cap is not None else 0,
             last_error=cap.last_error if cap is not None else None,
+            last_read_ms=cap.last_read_ms if cap is not None else None,
+            read_ms_p95=cap.read_ms_p95 if cap is not None else None,
         )
 
     def _start_workers_locked(self, entry: _ManagedSource) -> None:

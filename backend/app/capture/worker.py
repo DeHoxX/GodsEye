@@ -7,6 +7,7 @@ import os
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 import cv2
@@ -38,7 +39,21 @@ class CaptureWorker:
         self.height: int | None = None
         self.reconnect_attempts: int = 0
         self.last_error: str | None = None
+        self.last_read_ms: float | None = None
+        self._read_ms_window: deque[float] = deque(maxlen=100)
+        self._last_slow_read_warn_ts: float = 0.0
         self._frame_counter: int = 0
+
+    @property
+    def read_ms_p95(self) -> float | None:
+        """Return the 95th percentile of the last 100 cap.read() durations in ms."""
+        with self._state_lock:
+            samples = list(self._read_ms_window)
+        if not samples:
+            return None
+        samples.sort()
+        idx = min(len(samples) - 1, int(round(0.95 * (len(samples) - 1))))
+        return round(samples[idx], 2)
 
     def start(self) -> None:
         """Start the background capture thread if not already running."""
@@ -176,6 +191,19 @@ class CaptureWorker:
                     ok, frame = cap.read()
                     read_t1 = time.perf_counter()
                     read_ms = (read_t1 - read_t0) * 1000.0
+                    with self._state_lock:
+                        self.last_read_ms = round(read_ms, 2)
+                        self._read_ms_window.append(read_ms)
+                    if self.config.kind == "webcam" and read_ms > 500.0:
+                        now_warn = time.monotonic()
+                        if now_warn - self._last_slow_read_warn_ts >= 10.0:
+                            self._last_slow_read_warn_ts = now_warn
+                            logger.warning(
+                                "Slow cap.read() on source %s: %.1f ms (frame #%d)",
+                                self.config.id,
+                                read_ms,
+                                self._frame_counter + 1,
+                            )
                     if not ok or frame is None:
                         if self.config.kind == "file":
                             if self.config.loop_file:

@@ -197,6 +197,8 @@ class SourcePublic(BaseModel):
     dropped_frames: int
     reconnect_attempts: int
     last_error: str | None = None
+    last_read_ms: float | None = None
+    read_ms_p95: float | None = None
 
 
 class HealthResponse(BaseModel):

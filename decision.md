@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 38 — Hardening, step 3: Add slow-read warning and `read_ms_p95` telemetry
+- **Date and time:** 2026-11-28 11:59 IST
+- **Milestone:** Hardening Batch — Step 3 (slow-read logging)
+- **What changed:**
+  - Added `last_read_ms: float | None = None` and `read_ms_p95: float | None = None` to `SourcePublic` in `backend/app/capture/base.py` and populated them in `SourceManager._to_public()` (`backend/app/capture/manager.py`).
+  - Updated `CaptureWorker` (`backend/app/capture/worker.py`) to record the last 100 `cap.read()` durations in a `deque(maxlen=100)`, compute `read_ms_p95`, and emit a `WARNING` log (with source ID, duration in ms, and frame number) when a webcam `cap.read()` exceeds `500 ms`, throttled to at most once every `10 s` per source.
+  - Added `test_slow_webcam_read_logs_throttled_warning_and_updates_p95` in `backend/tests/test_milestone_a.py` (`7 passed in 12.13s`).
+- **How it works:**
+  - Every `cap.read()` updates `last_read_ms` and appends to `_read_ms_window` under `_state_lock`, so `/api/sources` always exposes both the latest read latency and the 95th percentile of the last 100 reads without touching disk or slowing capture.
+- **Why we did it this way:**
+  - Throttling warnings to 1 per 10 seconds per source prevents log flooding if a camera stalls repeatedly, while `read_ms_p95` makes camera driver slowdowns visible directly in source status JSON.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_a.py -v` and check `GET /api/sources` for `last_read_ms` and `read_ms_p95`.
+
 ### Entry 37 — Hardening, step 2: Send unannotated raw frame to Gemini VLM
 - **Date and time:** 2026-11-28 11:57 IST
 - **Milestone:** Hardening Batch — Step 2 (clean frame for Gemini)
