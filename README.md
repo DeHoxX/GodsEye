@@ -38,10 +38,11 @@ flowchart LR
 ## System Requirements
 
 - **OS:** Windows 10/11 (tested)
-- **Python:** 3.11+ (tested on Python 3.12.1)
-- **Node.js & npm:** Node 20+ and npm (tested on Node v22.23.2)
+- **Python:** 3.12+ (required by `backend/pyproject.toml`; tested on Python 3.12.1)
+- **Node.js & npm:** Node 20+ and npm (tested on Node v22.23.2, npm 10.9.8)
 - **Git:** 2.x+
-- **FFmpeg:** Recommended for inspecting/transcoding test clips
+- **FFmpeg:** Recommended for preparing/transcoding test clips (Windows install: `winget install Gyan.FFmpeg`)
+- **Ports:** `8000` (FastAPI backend) and `5173` (Vite dev server) must be available locally
 - **GPU (Optional):** NVIDIA GPU with CUDA 12.4 for FP16 acceleration (`PyTorch cu124`). Automatically falls back to CPU if CUDA is unavailable.
 
 ---
@@ -67,11 +68,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
 
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Optional headless cleanup: ultralytics pulls in opencv-python alongside opencv-python-headless.
+# If you want strictly headless OpenCV in server/CI environments:
+.\.venv\Scripts\python.exe -m pip uninstall -y opencv-python
+.\.venv\Scripts\python.exe -m pip install --force-reinstall opencv-python-headless
 ```
 
 ### 3. Configure Environment Variables
 
-Copy `backend\.env.example` to `backend\.env`:
+Copy `backend\.env.example` to `backend\.env` (note: the backend loads `backend\.env`, while root `.env.example` is only a reference copy):
 
 ```powershell
 Copy-Item .env.example .env
@@ -108,13 +114,28 @@ Edit `backend\.env` and add your API key if you want VLM descriptions and "Ask t
 ```powershell
 Set-Location ..\frontend
 npm install
+Set-Location ..
+```
+
+### 5. Prepare Runtime `data/` & Sample Test Video (`data/sample_videos/test.mp4`)
+
+`data/` and `*.pt` weights are gitignored and are not included in a fresh clone:
+
+- The backend automatically creates `data/`, `data/thumbnails/`, `data/sample_videos/`, and `data/godseye.db` on first startup, and automatically downloads `yolo11n.pt` (~5.4 MB, requires internet on first run).
+- To test with the sample clip (or before running `POST /api/sources` with `data/sample_videos/test.mp4`), create the folder and download/transcode the sample video using `ffmpeg`:
+
+```powershell
+New-Item -ItemType Directory -Force -Path data\sample_videos | Out-Null
+Invoke-WebRequest -Uri "https://github.com/intel-iot-devkit/sample-videos/raw/master/people-detection.mp4" -OutFile "data\sample_videos\people-detection.mp4"
+ffmpeg -y -i "data\sample_videos\people-detection.mp4" -an -t 30 -vf "scale=768:-2,fps=12" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "data\sample_videos\test.mp4"
+Remove-Item "data\sample_videos\people-detection.mp4"
 ```
 
 ---
 
 ## Running GodsEyE
 
-Open two PowerShell terminals inside the repository root:
+Ensure ports `8000` and `5173` are free, then open two PowerShell terminals inside the repository root:
 
 **Terminal 1 — Backend API (`http://127.0.0.1:8000`):**
 
@@ -123,6 +144,8 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
+First startup downloads `yolo11n.pt` (if not already present) and initializes `data/godseye.db`.
+
 **Terminal 2 — Frontend UI (`http://127.0.0.1:5173`):**
 
 ```powershell
@@ -130,7 +153,7 @@ Set-Location frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173` in Chrome or Edge. Verify backend diagnostics at `http://127.0.0.1:8000/api/health`.
+Vite proxies `/api` and `/ws` requests from `127.0.0.1:5173` to `127.0.0.1:8000`. Open `http://127.0.0.1:5173` in Chrome or Edge. Verify backend diagnostics at `http://127.0.0.1:8000/api/health` (`status: "ok"` confirms FastAPI + SQLite startup succeeded, `vlm_status: "healthy"` confirms API key readiness, and `extra.sample_test_video_exists: true` confirms `data/sample_videos/test.mp4` is present).
 
 ---
 
@@ -242,4 +265,4 @@ Restart the backend and enable `backpack_alert` per source on the **Modules** pa
 
 ## Sample Video Attribution & License
 
-The bundled test stream `data/sample_videos/test.mp4` is transcoded from `people-detection.mp4` (`intel-iot-devkit/sample-videos`), licensed under **Creative Commons Attribution 4.0 International (CC-BY-4.0)**.
+The test stream `data/sample_videos/test.mp4` (downloaded and transcoded during setup) is derived from `people-detection.mp4` (`intel-iot-devkit/sample-videos`), licensed under **Creative Commons Attribution 4.0 International (CC-BY-4.0)**.

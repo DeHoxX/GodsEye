@@ -415,7 +415,30 @@ def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch)
             )
         )
 
-        # Arm outbound spies AFTER async DB/event loop init to block all HTTP/SMTP/socket calls
+        # Create and save enabled trigger rules first, then arm outbound spies
+        # before emitting a live matching event onto EventBus.
+        app = FastAPI()
+        app.state.repo = repo
+        app.include_router(triggers_router)
+
+        with TestClient(app) as client:
+            for action in ("webhook", "mqtt", "telegram", "push"):
+                resp = client.post(
+                    "/api/triggers",
+                    json={
+                        "name": f"Rule {action}",
+                        "source_id": "src-trig",
+                        "event_type": "entered",
+                        "min_confidence": 0.3,
+                        "action_type": action,
+                        "action_config": {"url": "https://example.invalid/hook"},
+                        "enabled": True,
+                    },
+                )
+                assert resp.status_code == 201
+                assert resp.json()["dry_run"] is True
+
+        # Arm outbound spies AFTER TestClient setup to block any real HTTP/SMTP/socket calls
         outbound_calls: list[str] = []
 
         async def _deny_httpx_async(self, *args, **kwargs):
@@ -439,9 +462,13 @@ def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch)
         monkeypatch.setattr(smtplib, "SMTP", _deny_smtp)
         monkeypatch.setattr(socket, "create_connection", _deny_create_conn)
 
-        for mod_name in ("requests", "aiohttp"):
+        for mod_name in ("httpx2", "requests", "aiohttp"):
             if mod_name in sys.modules:
                 mod = sys.modules[mod_name]
+                if hasattr(mod, "AsyncClient"):
+                    monkeypatch.setattr(mod.AsyncClient, "request", _deny_httpx_async)
+                if hasattr(mod, "Client"):
+                    monkeypatch.setattr(mod.Client, "request", _deny_httpx_sync)
                 if hasattr(mod, "request"):
                     monkeypatch.setattr(mod, "request", _deny_httpx_sync)
 
@@ -465,27 +492,6 @@ def test_trigger_rules_never_execute_outbound_calls(tmp_path: Path, monkeypatch)
 
         bus.subscribe(_sink)
         await bus.start()
-
-        app = FastAPI()
-        app.state.repo = repo
-        app.include_router(triggers_router)
-
-        with TestClient(app) as client:
-            for action in ("webhook", "mqtt", "telegram", "push"):
-                resp = client.post(
-                    "/api/triggers",
-                    json={
-                        "name": f"Rule {action}",
-                        "source_id": "src-trig",
-                        "event_type": "entered",
-                        "min_confidence": 0.3,
-                        "action_type": action,
-                        "action_config": {"url": "https://example.invalid/hook"},
-                        "enabled": True,
-                    },
-                )
-                assert resp.status_code == 201
-                assert resp.json()["dry_run"] is True
 
         # Emit matching event onto the EventBus while enabled trigger rules are saved in SQLite
         frame = np.zeros((100, 100, 3), dtype=np.uint8)

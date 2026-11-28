@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 24 — Batch 3 fix, step 3: Fresh-clone verification, README fixes, and trigger test isolation fix
+- **Date and time:** 2026-11-28 10:01 IST
+- **Milestone:** Batch 3 fix — Step 3 (Fresh-Clone Verification)
+- **What changed:**
+  - Executed a full fresh clone at `e:\fresh_clone_test\GodsEye` following `README.md` (`python -m venv`, PyTorch `cu124`, `pip install -r requirements.txt`, `.env` copy, `npm install`, `uvicorn`, Vite dev server, `yolo11n.pt` auto-download, 40 s stream producing `26` events and `13` Gemini descriptions).
+  - Fixed `test_trigger_rules_never_execute_outbound_calls` in `backend/tests/test_milestone_f_g.py`: in a fresh venv without `httpx2`, `starlette.testclient.TestClient` inherits from `httpx.Client`, so arming the `httpx.Client.request` spy *before* calling `client.post("/api/triggers")` intercepted `TestClient` itself (`1 failed, 17 passed`). Moving the spy setup *after* `TestClient` creation (plus guarding `httpx2` when present) keeps the zero-outbound guarantee strict during event dispatch on both environments.
+  - Updated `README.md` to document Python `3.12+` (matching `backend/pyproject.toml`), `winget install Gyan.FFmpeg`, required free ports (`8000`, `5173`), Vite `/api` and `/ws` proxying, `backend\.env` vs root `.env.example`, automatic `yolo11n.pt` first-run download, `opencv-python` vs `opencv-python-headless` cleanup option, exact `/api/health` fields, and PowerShell/`ffmpeg` commands to create `data\sample_videos\test.mp4` (removing the misleading "bundled test stream" claim since `data/` is gitignored).
+- **How it works:**
+  - Pulling these fixes into `e:\fresh_clone_test\GodsEye` and re-running the clone's own `pytest -v` suite verifies all 18 tests pass in a clean install.
+- **Why we did it this way:**
+  - Testing literally from a clean clone exposed both a real environment-dependent test harness bug (`httpx` vs `httpx2`) and every setup detail missing from `README.md`.
+- **How I can check that it works:**
+  - Run `git pull` and `.\.venv\Scripts\python.exe -m pytest -v` inside `e:\fresh_clone_test\GodsEye\backend` (`18 passed`), then delete `e:\fresh_clone_test`.
+
 ### Entry 23 — Batch 3 fix, step 2: Steady-state 60s FPS benchmarks across VLM and chat load
 - **Date and time:** 2026-11-28 09:51 IST
 - **Milestone:** Batch 3 fix — Step 2 (FPS Measurement Only)
