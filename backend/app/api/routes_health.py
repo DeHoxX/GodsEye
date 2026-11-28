@@ -20,7 +20,10 @@ async def get_health(request: Request) -> HealthResponse:
     test_video = settings.sample_videos_dir / "test.mp4"
 
     if vlm_worker is not None:
-        vlm_health = vlm_worker.get_cached_health()
+        if hasattr(vlm_worker, "get_cached_health"):
+            vlm_health = vlm_worker.get_cached_health()
+        else:
+            vlm_health = await vlm_worker.check_health()
         vlm_status = vlm_health.status
         vlm_provider = vlm_health.provider
         vlm_model = vlm_health.model
