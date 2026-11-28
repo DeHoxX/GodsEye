@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 45 — FPS follow-up, step 3: Record final full test and build verification
+- **Date and time:** 2026-11-28 21:24 IST
+- **Milestone:** FPS Follow-Up — Step 3
+- **What changed:**
+  - Ran the full backend test suite (`python -m pytest -q`: `32 passed in 44.53s`) and frontend type-check + production build (`npx tsc --noEmit && npm run build`: `2177 modules transformed.`, `✓ built in 13.00s`).
+- **How it works:**
+  - Confirmed all existing and newly tightened tests (`test_chat_retrieval_prioritizes_event_type_across_multiple_runs` asserting `20` entered events and `test_file_capture_loop_and_stall_do_not_burst_over_source_fps`) pass alongside clean TypeScript compilation and Vite bundling.
+- **Why we did it this way:**
+  - Verifies zero regressions across capture, perception, SQLite/chat grounding, triggers, health probe, and UI types before closing the follow-up.
+- **How I can check that it works:**
+  - Inspect `data/test_outputs/fps_followup/step3_pytest.txt`, `step3_frontend_build.txt`, and `step3_git.txt`.
+
 ### Entry 44 — FPS follow-up, step 2: Fix file-loop and post-stall burst pacing
 - **Date and time:** 2026-11-28 21:22 IST
 - **Milestone:** FPS Follow-Up — Step 2
