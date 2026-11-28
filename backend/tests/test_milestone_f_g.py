@@ -307,6 +307,40 @@ def test_chat_llm_failure_with_evidence_returns_deterministic_answer(tmp_path: P
     _run_chat_test(tmp_path, monkeypatch, _check)
 
 
+def test_chat_timeout_8s_returns_degraded_deterministic_answer(tmp_path: Path, monkeypatch) -> None:
+    import time
+
+    class _HangingVLM(_GroundedMockVLM):
+        async def answer_query(
+            self,
+            question: str,
+            context_items: list[ChatContextItem],
+            *,
+            strict_retry: bool = False,
+        ) -> VLMQueryResult:
+            self.qa_called = True
+            self.qa_calls += 1
+            await asyncio.sleep(30.0)
+            return VLMQueryResult(answer="Should not reach", cited_ids=[])
+
+    async def _check(app: FastAPI) -> None:
+        hanging = _HangingVLM()
+        app.state.vlm_worker = _DummyWorker(hanging)
+        with TestClient(app) as client:
+            t0 = time.monotonic()
+            resp = client.post("/api/chat/ask", json={"question": "When did someone enter the room?"})
+            elapsed = time.monotonic() - t0
+            assert resp.status_code == 200
+            body = resp.json()
+            assert hanging.qa_calls == 2
+            assert 16.0 <= elapsed <= 19.5, f"Expected ~17s worst-case wall time, got {elapsed:.2f}s"
+            assert body["degraded"] is True
+            assert body["is_ai_generated"] is False
+            assert len(body["citations"]) >= 1
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
 def test_chat_labels_map_to_real_event_ids(tmp_path: Path, monkeypatch) -> None:
     async def _check(app: FastAPI) -> None:
         mock_labels = _GroundedMockVLM(

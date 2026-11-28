@@ -518,7 +518,7 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
     try:
         raw_qa = await asyncio.wait_for(
             vlm_worker.provider.answer_query(question, context_slice),
-            timeout=20.0,
+            timeout=8.0,
         )
     except Exception as first_exc:
         logger.warning(
@@ -530,7 +530,7 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
         try:
             raw_qa = await asyncio.wait_for(
                 vlm_worker.provider.answer_query(question, context_slice),
-                timeout=20.0,
+                timeout=8.0,
             )
         except Exception as retry_exc:
             logger.warning(

@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 39 — Hardening, step 4: Cap chat LLM attempt timeout at `8 s`
+- **Date and time:** 2026-11-28 12:01 IST
+- **Milestone:** Hardening Batch — Step 4 (chat timeout)
+- **What changed:**
+  - Reduced both `asyncio.wait_for(vlm_worker.provider.answer_query(...), timeout=...)` timeouts in `ask_video_chat()` (`backend/app/api/routes_chat.py`) from `20.0` s to `8.0` s.
+  - Added `test_chat_timeout_8s_returns_degraded_deterministic_answer` in `backend/tests/test_milestone_f_g.py` (`11 passed in 30.17s`), using a fake provider that sleeps `30 s` and verifying real wall-clock completion in `~17 s` (`8 s + 1 s + 8 s`) with `degraded=True`, `is_ai_generated=False`, and cited evidence.
+- **How it works:**
+  - If the first LLM call hangs past `8 s`, `ask_video_chat()` waits `1 s`, retries once with an `8 s` cap, and if that also times out, returns `build_deterministic_fallback(..., degraded=True)` instead of blocking up to `41 s`.
+- **Why we did it this way:**
+  - Bounding worst-case chat latency to `~17 s` keeps the Ask-the-Video UI responsive during Gemini outages while still allowing one fast retry.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_f_g.py -v` and verify `test_chat_timeout_8s_returns_degraded_deterministic_answer` passes.
+
 ### Entry 38 — Hardening, step 3: Add slow-read warning and `read_ms_p95` telemetry
 - **Date and time:** 2026-11-28 11:59 IST
 - **Milestone:** Hardening Batch — Step 3 (slow-read logging)
