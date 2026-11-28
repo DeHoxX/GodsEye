@@ -158,6 +158,32 @@ _TRACK_ID_RE = re.compile(r"#(\d+)")
 _KNOWN_CLASSES = ("person", "backpack", "handbag", "suitcase", "bag", "bicycle", "car", "dog", "cat", "chair")
 
 
+def _detect_target_event_types(question: str) -> list[str]:
+    """Identify which event_type values a user question primarily asks about."""
+    q_lower = question.lower()
+    words = set(re.findall(r"[a-z]+", q_lower))
+    targets: list[str] = []
+    if words & {"enter", "entered", "entering", "entry", "arrive", "arrived", "came", "come"}:
+        targets.append("entered")
+    if words & {"left", "leave", "leaving", "exit", "exited", "exiting", "depart", "departed", "gone"}:
+        targets.append("left")
+    if words & {"count", "many", "people", "number", "total", "crowd"}:
+        targets.append("count_changed")
+    if (words & {"stationary", "still", "unattended", "abandoned", "parked", "stopped"}) or "left behind" in q_lower:
+        targets.append("object_stationary")
+    return targets
+
+
+def _evenly_sample_items(items: list[ChatContextItem], max_items: int) -> list[ChatContextItem]:
+    """Select up to max_items evenly spaced across a time-ordered list."""
+    if len(items) <= max_items:
+        return items
+    if max_items <= 1:
+        return items[:max_items]
+    indices = [round(i * (len(items) - 1) / (max_items - 1)) for i in range(max_items)]
+    return [items[idx] for idx in indices]
+
+
 def _coerce_ts_ms(val: str | int | None) -> int | None:
     if val is None or val == "":
         return None
@@ -404,6 +430,19 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
     )
     fts_terms, specific_terms = extract_query_terms(question)
     fts_query = " ".join(fts_terms) if fts_terms else None
+    target_types = _detect_target_event_types(question)
+
+    typed_events: list[Any] = []
+    for et in target_types:
+        typed_events.extend(
+            await repo.query_events(
+                source_id=payload.source_id,
+                event_type=et,
+                from_ts_ms=from_ms,
+                to_ts_ms=to_ms,
+                limit=100,
+            )
+        )
 
     fts_events = (
         await repo.query_events(
@@ -429,12 +468,16 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
         if fts_query
         else []
     )
-    count_events = await repo.query_events(
-        source_id=payload.source_id,
-        event_type="count_changed",
-        from_ts_ms=from_ms,
-        to_ts_ms=to_ms,
-        limit=25,
+    count_events = (
+        await repo.query_events(
+            source_id=payload.source_id,
+            event_type="count_changed",
+            from_ts_ms=from_ms,
+            to_ts_ms=to_ms,
+            limit=25,
+        )
+        if "count_changed" not in target_types
+        else []
     )
     recent_events = await repo.query_events(
         source_id=payload.source_id,
@@ -475,6 +518,8 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
                 thumbnail_url=desc.thumbnail_url,
             )
 
+    for ev in typed_events:
+        _add_ev(ev)
     for ev in fts_events:
         _add_ev(ev)
     for ds in fts_descs:
@@ -498,7 +543,19 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
             disclaimer="No matching evidence found in the recorded event logs (no AI generation).",
         )
 
-    context_slice = all_items[:35]
+    if target_types:
+        target_set = set(target_types)
+        typed_items = [item for item in all_items if item.type in target_set]
+        other_items = [item for item in all_items if item.type not in target_set]
+        prioritized = _evenly_sample_items(typed_items, 25)
+        remaining_slots = max(0, 35 - len(prioritized))
+        context_slice = sorted(
+            prioritized + other_items[:remaining_slots],
+            key=lambda x: x.timestamp_ms,
+            reverse=True,
+        )
+    else:
+        context_slice = all_items[:35]
     label_map = build_label_map(context_slice)
 
     if vlm_worker is None or vlm_worker.provider is None:

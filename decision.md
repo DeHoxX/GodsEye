@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 40 — Hardening, step 5: Prioritize chat retrieval by event type
+- **Date and time:** 2026-11-28 12:04 IST
+- **Milestone:** Hardening Batch — Step 5 (chat retrieval by event type)
+- **What changed:**
+  - Added `_detect_target_event_types()` and `_evenly_sample_items()` in `backend/app/api/routes_chat.py`, and updated `ask_video_chat()` to query `repo.query_events(..., event_type=et, limit=100)` for matching intent (`entered`, `left`, `count_changed`, `object_stationary`).
+  - Prioritized matching event types (up to `25` evenly spaced items across the time window) before filling the remaining slots up to `35` with FTS/recent context, while keeping deterministic `parse_time_window()` intact.
+  - Added `test_chat_retrieval_prioritizes_event_type_across_multiple_runs` in `backend/tests/test_milestone_f_g.py` (`11 passed, 1 deselected in 8.14s`), verifying 20 `"entered"` events across 3 runs mixed with 200 other events retrieve entered events from all 3 runs.
+- **How it works:**
+  - Previously (`routes_chat.py:408-501`), only `count_changed` had a dedicated `event_type` query (`limit=25`), while `entered`, `left`, and `object_stationary` relied on `fts_events` (`limit=30`) + `recent_events` (`limit=20`) and were crowded out by newer `count_changed`/other events when sliced to `all_items[:35]`. Now target event types are queried directly and evenly sampled across the window.
+- **Why we did it this way:**
+  - Bounded `35`-item context stays fast and within prompt limits while ensuring questions like `"when did someone enter the room?"` see entries across all recent runs rather than only the newest burst.
+- **How I can check that it works:**
+  - Run `pytest tests/test_milestone_f_g.py -k test_chat_retrieval_prioritizes_event_type_across_multiple_runs -v`.
+
 ### Entry 39 — Hardening, step 4: Cap chat LLM attempt timeout at `8 s`
 - **Date and time:** 2026-11-28 12:01 IST
 - **Milestone:** Hardening Batch — Step 4 (chat timeout)

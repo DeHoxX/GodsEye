@@ -455,6 +455,119 @@ def test_chat_no_evidence_returns_exact_message_without_llm_call(tmp_path: Path,
     _run_chat_test(tmp_path, monkeypatch, _check)
 
 
+def test_chat_retrieval_prioritizes_event_type_across_multiple_runs(tmp_path: Path, monkeypatch) -> None:
+    import time
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(app_cfg, "thumbnails_dir", tmp_path / "thumbs")
+    monkeypatch.setattr(app_cfg, "db_path", tmp_path / "chat_runs.db")
+
+    class _CaptureContextVLM(_GroundedMockVLM):
+        def __init__(self) -> None:
+            super().__init__()
+            self.seen_items: list[ChatContextItem] = []
+
+        async def answer_query(
+            self,
+            question: str,
+            context_items: list[ChatContextItem],
+            *,
+            strict_retry: bool = False,
+        ) -> VLMQueryResult:
+            self.seen_items = list(context_items)
+            return VLMQueryResult(
+                answer="People entered across runs [E1].",
+                cited_ids=["[E1]"],
+            )
+
+    async def _run() -> None:
+        db = Database(db_path=tmp_path / "chat_runs.db")
+        await db.connect()
+        try:
+            repo = GodsEyeRepository(db=db, thumbnails_dir=tmp_path / "thumbs")
+            await repo.upsert_source(SourceRuntimeConfig(id="cam-runs", name="Cam Runs", kind="file", uri="test.mp4"))
+
+            now_ms = int(time.time() * 1000)
+            # Insert 20 "entered" events spread across 3 runs (oldest=run1, middle=run2, newest=run3)
+            # interleaved with 200 newer/surrounding non-entered events.
+            run_offsets_ms = [-120_000, -60_000, -10_000]
+            entered_ids_by_run: dict[int, list[str]] = {0: [], 1: [], 2: []}
+            ev_idx = 0
+            for run_idx, base_offset in enumerate(run_offsets_ms):
+                count_for_run = 7 if run_idx < 2 else 6
+                for j in range(count_for_run):
+                    ts_ms = now_ms + base_offset + j * 500
+                    ev_id = f"ent-run{run_idx}-{j:02d}"
+                    entered_ids_by_run[run_idx].append(ev_id)
+                    await repo.insert_event(
+                        EventRecord(
+                            id=ev_id,
+                            source_id="cam-runs",
+                            module_id="core",
+                            event_type="entered",
+                            label=f"Person #{ev_idx} entered",
+                            confidence=0.9,
+                            track_id=ev_idx,
+                            object_class="person",
+                            metadata={"run": run_idx},
+                            evidence_path=None,
+                            evidence_url=None,
+                            evidence_kind="none",
+                            is_ai_generated=False,
+                            timestamp_utc=datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat(),
+                            timestamp_ms=ts_ms,
+                        )
+                    )
+                    ev_idx += 1
+
+            # Add 200 other events (count_changed, left, object_stationary) mostly more recent
+            other_types = ["count_changed", "left", "object_stationary"]
+            for k in range(200):
+                ts_ms = now_ms - 9_000 + k * 40
+                et = other_types[k % len(other_types)]
+                await repo.insert_event(
+                    EventRecord(
+                        id=f"other-{k:03d}",
+                        source_id="cam-runs",
+                        module_id="core",
+                        event_type=et,
+                        label=f"Person #{k} {et}",
+                        confidence=0.8,
+                        track_id=k,
+                        object_class="person",
+                        metadata={},
+                        evidence_path=None,
+                        evidence_url=None,
+                        evidence_kind="none",
+                        is_ai_generated=False,
+                        timestamp_utc=datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat(),
+                        timestamp_ms=ts_ms,
+                    )
+                )
+
+            app = FastAPI()
+            app.state.db = db
+            app.state.repo = repo
+            spy_vlm = _CaptureContextVLM()
+            app.state.vlm_worker = _DummyWorker(spy_vlm)
+            app.include_router(chat_router)
+
+            with TestClient(app) as client:
+                resp = client.post("/api/chat/ask", json={"question": "when did someone enter the room?"})
+                assert resp.status_code == 200
+                assert len(spy_vlm.seen_items) <= 35
+
+                retrieved_ids = {item.id for item in spy_vlm.seen_items}
+                for run_idx in (0, 1, 2):
+                    assert any(eid in retrieved_ids for eid in entered_ids_by_run[run_idx]), (
+                        f"Missing entered events from run {run_idx}"
+                    )
+        finally:
+            await db.close()
+
+    asyncio.run(_run())
+
+
 def test_privacy_no_secrets_leaked_and_no_face_recognition(tmp_path: Path, monkeypatch, caplog) -> None:
     secret_gemini = "TEST_FAKE_GEMINI_SECRET_987654"
     secret_claude = "TEST_FAKE_ANTHROPIC_SECRET_456789"
