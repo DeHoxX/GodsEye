@@ -344,6 +344,8 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({ sources, hea
                 <Badge tone="outline">Generated from recorded events (AI unavailable)</Badge>
               ) : chatResult.is_ai_generated ? (
                 <AIDisclaimerBadge text={chatResult.disclaimer} />
+              ) : chatResult.citations.length === 0 ? (
+                <Badge tone="surface">No Matching Evidence · Non-AI</Badge>
               ) : (
                 <Badge tone="emerald">Deterministic Event Log · Non-AI</Badge>
               )}

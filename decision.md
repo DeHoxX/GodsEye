@@ -59,6 +59,21 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 29 — Batch 3 cleanup, step 3: Strip raw evidence label tokens and fix non-AI no-evidence flags
+- **Date and time:** 2026-11-28 10:39 IST
+- **Milestone:** Batch 3 cleanup — Step 3 (Answer Prose & Non-AI Flag Cleanup)
+- **What changed:**
+  - Updated `enforce_grounding()` in `backend/app/api/routes_chat.py` with `_BRACKET_LABEL_GROUP_RE` so bracketed label tokens (`[E1]`, `[E28, E29, E30]`, etc.) are resolved to real database citations when needed and stripped cleanly from the returned `answer` prose (including tidying leftover spaces before punctuation).
+  - Updated the `NO_EVIDENCE_MESSAGE` short-circuit in `ask_video_chat()` (`routes_chat.py`) to set `is_ai_generated=False` with a non-AI disclaimer, and updated `frontend/src/pages/EventsSearchPage.tsx` to show `No Matching Evidence · Non-AI` when no citations exist and `is_ai_generated` is false.
+  - Added `test_chat_strips_grouped_label_tokens_keeps_citations` and updated `test_chat_labels_map_to_real_event_ids` and `test_chat_no_evidence_returns_exact_message_without_llm_call` in `backend/tests/test_milestone_f_g.py`.
+- **How it works:**
+  - Users see clean natural-language prose free of internal `[E1]` / `[E28, E29, E30]` prompt tokens while clickable verified citation cards remain populated underneath (`7` chips verified live against SQLite `events` and captured in `data/test_outputs/chat_after_cleanup.png`).
+  - Short-circuited no-evidence replies are accurately flagged `is_ai_generated: false` end-to-end because the VLM is never invoked.
+- **Why we did it this way:**
+  - Resolving labels before stripping keeps grounding strict while giving users readable answers and accurate AI-provenance badges.
+- **How I can check that it works:**
+  - Run `pytest -v` in `backend/` (`24 passed`), `npm run build` in `frontend/`, or ask `"when did someone enter the room?"` on `/events`.
+
 ### Entry 28 — Batch 3 cleanup, step 2: Return degraded deterministic chat fallback on LLM errors/timeouts
 - **Date and time:** 2026-11-28 10:35 IST
 - **Milestone:** Batch 3 cleanup — Step 2 (Ask-the-Video Resilience on LLM Failure)

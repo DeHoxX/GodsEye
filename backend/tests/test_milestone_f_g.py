@@ -325,8 +325,33 @@ def test_chat_labels_map_to_real_event_ids(tmp_path: Path, monkeypatch) -> None:
                 "22222222-2222-2222-2222-222222222222",
                 "11111111-1111-1111-1111-111111111111",
             ]
+            assert "[E1]" not in b2a["answer"]
+            assert "[E2]" not in b2a["answer"]
             assert "11111111-1111-1111-1111-111111111111" not in mock_labels.last_prompt
             assert '"label":"E1"' in mock_labels.last_prompt
+
+    _run_chat_test(tmp_path, monkeypatch, _check)
+
+
+def test_chat_strips_grouped_label_tokens_keeps_citations(tmp_path: Path, monkeypatch) -> None:
+    async def _check(app: FastAPI) -> None:
+        mock_grouped = _GroundedMockVLM(
+            custom_result=VLMQueryResult(
+                answer="Someone entered [E1, E2] and lingered near the doorway [E2].",
+                cited_ids=["[E1]", "[E2]"],
+            )
+        )
+        app.state.vlm_worker = _DummyWorker(mock_grouped)
+        with TestClient(app) as client:
+            resp = client.post("/api/chat/ask", json={"question": "When did someone enter?"})
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["is_ai_generated"] is True
+            assert body["answer"] == "Someone entered and lingered near the doorway."
+            assert [c["id"] for c in body["citations"]] == [
+                "22222222-2222-2222-2222-222222222222",
+                "11111111-1111-1111-1111-111111111111",
+            ]
 
     _run_chat_test(tmp_path, monkeypatch, _check)
 
@@ -382,6 +407,7 @@ def test_chat_no_evidence_returns_exact_message_without_llm_call(tmp_path: Path,
             b3 = r3.json()
             assert b3["answer"] == NO_EVIDENCE_MESSAGE
             assert b3["citations"] == []
+            assert b3["is_ai_generated"] is False
             assert mock_spy.qa_called is False
 
             r3b = client.post("/api/chat/ask", json={"question": "when did a red car arrive?"})
@@ -389,6 +415,7 @@ def test_chat_no_evidence_returns_exact_message_without_llm_call(tmp_path: Path,
             b3b = r3b.json()
             assert b3b["answer"] == NO_EVIDENCE_MESSAGE
             assert b3b["citations"] == []
+            assert b3b["is_ai_generated"] is False
             assert mock_spy.qa_called is False
 
     _run_chat_test(tmp_path, monkeypatch, _check)

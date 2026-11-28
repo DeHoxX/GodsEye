@@ -151,7 +151,8 @@ _UUID_OR_ID_RE = re.compile(
     re.IGNORECASE,
 )
 _ISO_TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?\b")
-_BRACKET_LABEL_RE = re.compile(r"\[(E\d+)\]", re.IGNORECASE)
+_BRACKET_LABEL_GROUP_RE = re.compile(r"\[(\s*E\d+(?:\s*[,;/]\s*E\d+)*\s*)\]", re.IGNORECASE)
+_BRACKET_LABEL_RE = re.compile(r"\b(E\d+)\b", re.IGNORECASE)
 _LABEL_TOKEN_RE = re.compile(r"^\[?(E\d+)\]?$", re.IGNORECASE)
 _TRACK_ID_RE = re.compile(r"#(\d+)")
 _KNOWN_CLASSES = ("person", "backpack", "handbag", "suitcase", "bag", "bicycle", "car", "dog", "cat", "chair")
@@ -298,20 +299,17 @@ def enforce_grounding(
 
     cleaned_answer = (answer or "").strip()
 
-    # Validate bracketed [E1] references in prose: keep valid ones (and cite them), strip unknown ones.
-    for lbl in _BRACKET_LABEL_RE.findall(cleaned_answer):
-        upper_lbl = lbl.upper()
-        mapped_item = active_label_map.get(upper_lbl)
-        if mapped_item is not None:
-            if not cited_ids:
+    # Resolve bracketed label groups like [E1] or [E28, E29, E30] to citations (when cited_ids is empty),
+    # then strip all raw bracketed label tokens from the user-facing answer prose.
+    for group_text in _BRACKET_LABEL_GROUP_RE.findall(cleaned_answer):
+        for lbl in _BRACKET_LABEL_RE.findall(group_text):
+            mapped_item = active_label_map.get(lbl.upper())
+            if mapped_item is not None and not cited_ids:
                 _add_citation(mapped_item)
-        else:
-            cleaned_answer = re.sub(
-                rf"\[{re.escape(lbl)}\]",
-                "[unverified-ref-removed]",
-                cleaned_answer,
-                flags=re.IGNORECASE,
-            )
+
+    cleaned_answer = _BRACKET_LABEL_GROUP_RE.sub("", cleaned_answer)
+    cleaned_answer = re.sub(r"[ \t]{2,}", " ", cleaned_answer)
+    cleaned_answer = re.sub(r"\s+([.,;:!?])", r"\1", cleaned_answer).strip()
 
     # Check inline IDs inside the prose
     for match in _UUID_OR_ID_RE.findall(cleaned_answer):
@@ -495,8 +493,9 @@ async def ask_video_chat(payload: ChatAskRequest, request: Request) -> ChatAskRe
         return ChatAskResponse(
             answer=NO_EVIDENCE_MESSAGE,
             citations=[],
-            is_ai_generated=True,
-            disclaimer=AI_DISCLAIMER,
+            is_ai_generated=False,
+            degraded=False,
+            disclaimer="No matching evidence found in the recorded event logs (no AI generation).",
         )
 
     context_slice = all_items[:35]
