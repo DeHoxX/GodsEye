@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 34 — FPS diagnosis, step 2: Add `GODSEYE_CAPTURE_TRACE=1` and run 240s VLM-OFF (B) and VLM-ON (C) webcam traces
+- **Date and time:** 2026-11-28 11:46 IST
+- **Milestone:** FPS Diagnosis — Step 2 (App Capture Trace)
+- **What changed:**
+  - Added an env-var-guarded trace (`GODSEYE_CAPTURE_TRACE=1`, zero overhead when unset) in `backend/app/capture/worker.py` writing per-frame `frame_idx,t_rel_s,write_wall_ms,read_ms,dt_ms` to `data/test_outputs/fpsdiag/trace_<run>.csv`.
+  - Executed two 240 s webcam runs on camera 0 (`640x480`) with per-second CPU% logging: Run B (`vlm_provider="claude"`, VLM OFF) and Run C (`vlm_provider="gemini"`, VLM ON).
+- **How it works:**
+  - Both Run B (`3,589` frames, `14.954` avg FPS) and Run C (`3,557` frames, `14.82` avg FPS) stayed steady at `14–16 FPS` for the entire 240 s with zero collapse (`collapse_sec=never`).
+- **Why we did it this way:**
+  - Tracing `cap.read()` duration and inter-frame intervals inside `CaptureWorker` under identical 240 s VLM-OFF and VLM-ON runs isolates whether `cap.read()` or the downstream loop stalls.
+- **How I can check that it works:**
+  - Inspect `data/test_outputs/fpsdiag/trace_B.csv`, `trace_C.csv`, `cpu_B_worker.txt`, and `cpu_C.txt`.
+
 ### Entry 33 — FPS diagnosis, step 1: 240-second standalone camera baseline
 - **Date and time:** 2026-11-28 11:36 IST
 - **Milestone:** FPS Diagnosis — Step 1 (Standalone Camera Measurement)

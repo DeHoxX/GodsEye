@@ -160,9 +160,22 @@ class CaptureWorker:
             next_due = time.monotonic()
             last_emit_ts: float | None = None
 
+            trace_fp = None
+            trace_t0 = time.perf_counter()
+            trace_prev_t: float | None = None
+            if os.environ.get("GODSEYE_CAPTURE_TRACE") == "1":
+                run_tag = os.environ.get("GODSEYE_CAPTURE_TRACE_RUN", "run")
+                trace_path = settings.test_outputs_dir / "fpsdiag" / f"trace_{run_tag}.csv"
+                trace_path.parent.mkdir(parents=True, exist_ok=True)
+                trace_fp = trace_path.open("w", encoding="utf-8", buffering=1)
+                trace_fp.write("frame_idx,t_rel_s,write_wall_ms,read_ms,dt_ms\n")
+
             try:
                 while not self._stop_event.is_set():
+                    read_t0 = time.perf_counter()
                     ok, frame = cap.read()
+                    read_t1 = time.perf_counter()
+                    read_ms = (read_t1 - read_t0) * 1000.0
                     if not ok or frame is None:
                         if self.config.kind == "file":
                             if self.config.loop_file:
@@ -223,7 +236,15 @@ class CaptureWorker:
                         height=h,
                     )
                     self.latest_slot.put(packet)
+                    if trace_fp is not None:
+                        dt_ms = ((read_t1 - trace_prev_t) * 1000.0) if trace_prev_t is not None else 0.0
+                        trace_prev_t = read_t1
+                        trace_fp.write(
+                            f"{self._frame_counter},{read_t1 - trace_t0:.4f},{int(time.time() * 1000)},{read_ms:.3f},{dt_ms:.3f}\n"
+                        )
             finally:
+                if trace_fp is not None:
+                    trace_fp.close()
                 cap.release()
 
             if not self._stop_event.is_set() and self.config.kind != "file":
