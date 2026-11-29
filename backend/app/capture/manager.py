@@ -86,6 +86,8 @@ class SourceManager:
         if pipe is not None:
             dropped += pipe.annotated_slot.dropped_count
 
+        state = cap.state if cap is not None else "stopped"
+        is_connected = state == "connected"
         return SourcePublic(
             id=cfg.id,
             name=cfg.name,
@@ -95,9 +97,9 @@ class SourceManager:
             frame_skip=cfg.frame_skip,
             target_fps=cfg.target_fps,
             loop_file=cfg.loop_file,
-            state=cap.state if cap is not None else "stopped",
-            capture_fps=round(cap.capture_fps, 2) if cap is not None else 0.0,
-            detection_fps=round(pipe.detection_fps, 2) if pipe is not None else 0.0,
+            state=state,
+            capture_fps=round(cap.capture_fps, 2) if (cap is not None and is_connected) else 0.0,
+            detection_fps=round(pipe.detection_fps, 2) if (pipe is not None and is_connected) else 0.0,
             width=cap.width if cap is not None else None,
             height=cap.height if cap is not None else None,
             active_tracks=pipe.active_tracks if pipe is not None else 0,

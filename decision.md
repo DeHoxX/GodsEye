@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 68 — Sources 2, step 3: Zero stale capture_fps and detection_fps when not connected
+
+- **What**: Fixed `SourceManager._to_public` (`manager.py:89-103`) to return `capture_fps=0.0` and `detection_fps=0.0` whenever `state != "connected"`, and reset `self.capture_fps = 0.0` inside `CaptureWorker._set_state` (`worker.py:81-86`) on disconnect so reconnect recovery does not blend stale EMA peaks.
+- **How**: Added `backend/tests/test_step3_stale_fps.py` (`2 failed` before -> `2 passed in 2.63s` after) and re-ran the 15 s RTSP kill-and-restart test with MediaMTX + `ffmpeg -re -stream_loop -1` (`data/test_outputs/sources2/test_step3_reconnect.py`, saved in `step3_reconnect.txt` and `step3_reconnect.csv`).
+- **Why**: Every sample during `reconnecting` (`t=0.00..18.12 s`) reported `cap_fps=0.00` and `det_fps=0.00` instead of the old frozen `45.28`/`24.68`, and after publisher restart at `t=15.09 s` the stream reconnected at `t=19.14 s` and resumed at `~31–32` FPS cleanly.
+
 ### Entry 67 — Sources 2, step 2: Downscale >1280 px frames before YOLO and encode overlays/JPEGs lazily
 
 - **What**: Reduced high-resolution pipeline latency in `detector.py`, `overlay.py`, `pipeline.py`, `routes_streams.py`, `base.py`, and `vlm/worker.py`, verified by `backend/tests/test_step2_highres_opt.py` (`2 failed, 1 passed` before -> `3 passed` after; full suite `44 passed in 32.55s`) and exact detection-count parity on `data/sample_videos/test.mp4` (`768x432`, 360 frames, before & after both `{'chair': 1, 'dog': 4, 'person': 216}`).

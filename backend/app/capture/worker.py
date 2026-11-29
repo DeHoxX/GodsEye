@@ -82,6 +82,8 @@ class CaptureWorker:
         with self._state_lock:
             self.state = state
             self.last_error = error
+            if state != "connected":
+                self.capture_fps = 0.0
 
     def _resolve_file_path(self, uri: str) -> Path:
         candidate = Path(uri)
