@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 48 — Webcam re-test v2, step 1: Record lit-room 180 s runs with brightness gate
+- **What:** Repeated the two 180 s webcam runs (`Run A` monitor closed, `Run B` monitor open in Playwright Chromium) with pre/post brightness gates under `data/test_outputs/webcam_retest_v2/`. The test in Entry 47 was invalid because the image was dark.
+- **How:** Verified port 8000 had no listener, ran the brightness gate (`avg_5_means = 130.82 >= 80`, `12.43 fps` pre; `183.79`, `12.00 fps` post), ran `run_phases.py` for A and B with `GODSEYE_CAPTURE_TRACE=1` and `/api/sources/{id}/snapshot` captures at `t=45, 120, 165 s`, then ran `analyze.py` with manual `PERSON`/`NO_PERSON`/`UNCLEAR` description labelling.
+- **Why:** To measure sustained webcam capture, detection, and VLM agreement in a lit room. **NO COLLAPSE** occurred in either run (`t=10..180 s`): Run A averaged `15.012 fps` trace (`15.542 fps` API capture, `15.224 fps` detection, max gap `189.66 ms`); Run B averaged `15.012 fps` trace (`15.343 fps` API capture, `15.459 fps` detection, max gap `408.72 ms`) — both higher than the old dark runs (`7.500` and `7.506 fps`). Detector and manual VLM labels had `0` disagreements (`38/38` `PERSON` in A, `37/37` `PERSON` in B; `WALKING`/`SITTING_STILL` `MATCH`, `EMPTY_1`/`EMPTY_2` `MISMATCH`). No `backend/app` or `frontend` files were changed.
+
 ### Entry 47 — Webcam re-test, step 1: Record two 180 s runs (monitor closed vs open)
 - **What:** Re-tested webcam index 0 (`640x480`, `CAP_DSHOW`, `30/30` frames at `6.93 fps` standalone) across two 180 s runs with `GODSEYE_CAPTURE_TRACE=1`: Run A with Live Monitor closed and Run B with Live Monitor open in Playwright Chromium.
 - **How:** Ran `run_phases.py` (`60 s` countdown + `0-30 s` `EMPTY`, `30-90 s` `WALKING`, `90-150 s` `SITTING_STILL`, `150-180 s` `EMPTY`), polling `/api/sources` every `2 s`, GPU/CPU every `10 s`, and capturing `trace_A.csv`/`trace_B.csv`, `events_*.json`, `descriptions_*.json`, and `screenshot_B_t60.png`. Analyzed both runs with `analyze.py`.
