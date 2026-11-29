@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 55 — Detect trace, step 2: Run 180 s webcam capture with per-frame detection trace
+- **What:** Passed the Step 2 brightness gate (`avg_5_means = 221.52 >= 80`, `8.27 fps` pre; `126.53`, `12.31 fps` post), ran the backend for `180 s` with `GODSEYE_CAPTURE_TRACE=1` and `GODSEYE_DETECT_TRACE=1`, and saved `api.csv`, `detections_run180.csv`, `events.json` (`26` events), `descriptions.json` (`11` descriptions), and snapshots at `t=30, 90, 150 s` under `data/test_outputs/detect_trace/`.
+- **How:** Verified port `8000` had no listener, added webcam index `0` via `POST /api/sources`, ran `run_180s.py`, then stopped the backend before the post-run brightness check.
+- **Why:** Recorded ground-truth per-frame detections, confidence scores, and event transitions to measure bottle/person detection gaps and replay `EventEngine`.
+
 ### Entry 54 — Detect trace, step 1: Add optional GODSEYE_DETECT_TRACE per-frame CSV log
 - **What:** Added buffered per-frame detection CSV logging (`GODSEYE_DETECT_TRACE=1`, off by default) in `backend/app/perception/pipeline.py` and added two unit tests in `backend/tests/test_detect_trace.py`.
 - **How:** At `PerceptionPipeline._run_loop()` (`track_frame` call), when `GODSEYE_DETECT_TRACE=1`, writes `data/test_outputs/detect_trace/detections_<run>.csv` with `buffering=1`, logging one row per detection and one empty-class row for zero-detection processed frames (`source_id,frame_id,wall_ms,mono_s,class_name,track_id,confidence,x1,y1,x2,y2`).
