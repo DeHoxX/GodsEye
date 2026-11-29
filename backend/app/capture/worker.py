@@ -89,6 +89,14 @@ class CaptureWorker:
             return candidate
         return (settings.project_root / candidate).resolve()
 
+    @staticmethod
+    def _read_native_fps(cap: cv2.VideoCapture) -> float | None:
+        """Return capture FPS when within a sane range (0 < fps <= 120)."""
+        native_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+        if 0.0 < native_fps <= 120.0:
+            return native_fps
+        return None
+
     def _open_capture(self) -> tuple[cv2.VideoCapture | None, float, str | None]:
         kind = self.config.kind
         uri = self.config.uri
@@ -101,10 +109,7 @@ class CaptureWorker:
             if not cap.isOpened():
                 cap.release()
                 return None, 0.0, f"OpenCV could not open video file: {file_path}"
-            native_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
-            if native_fps <= 0.0 or native_fps > 120.0:
-                native_fps = 30.0
-            fps = self.config.target_fps or native_fps
+            fps = self.config.target_fps or (self._read_native_fps(cap) or 30.0)
             return cap, fps, None
 
         if kind == "webcam":
@@ -142,6 +147,9 @@ class CaptureWorker:
             return None, 0.0, "Could not connect to RTSP stream"
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         fps = self.config.target_fps or 0.0
+        # HTTP/HLS streams buffer segmented chunks and burst above real-time unless paced.
+        if fps <= 0.0 and uri.lower().startswith(("http://", "https://")):
+            fps = self._read_native_fps(cap) or 0.0
         return cap, fps, None
 
     def _backoff_wait(self, attempt_index: int) -> None:
