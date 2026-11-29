@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 60 — Sources, step 3: Measure all 8 media files as file sources
+
+- **What**: Ran each of the 8 synthetic media files (`h264_640x360_24fps.mp4`, `h264_1280x720_30fps.mkv`, `mjpeg_640x480_25fps.avi`, `vp9_854x480_30fps.webm`, `h264_1920x1080_30fps.mp4`, `h264_1920x1080_60fps.mp4`, `hevc_1280x720_30fps.mp4`, `h264_3840x2160_30fps.mp4`) one at a time for 40 seconds each through GodsEyE (`loop_file=true`, VLM disabled via `GODSEYE_VLM_PROVIDER=claude` and `GODSEYE_VLM_INTERVAL_SEC=3600`, isolated DB at `data/test_outputs/sources/sources_test.db`), averaging `t=10..40 s` metrics. Output saved in `data/test_outputs/sources/step3_files.txt`.
+- **How**: Executed `data/test_outputs/sources/test_files.py` against the local FastAPI backend (`127.0.0.1:8000`).
+- **Why**: All 8 formats/codecs/containers opened and ran cleanly (`OK`). At 720p and below (`640x360`, `640x480`, `854x480`, `1280x720` H.264/MKV/HEVC/VP9/MJPEG), capture hit 25.40–30.86 FPS (matching source FPS) and YOLO detection kept pace at 25.41–30.30 FPS (`drop_delta` 7–79). At `1920x1080` 30 FPS (`avg_cap_fps=28.99`, `avg_det_fps=15.18`, `drop_delta=364`), `1920x1080` 60 FPS (`avg_cap_fps=45.95`, `avg_det_fps=14.59`, `drop_delta=794`), and `3840x2160` 30 FPS (`avg_cap_fps=25.29`, `avg_det_fps=6.09`, `drop_delta=497`, CPU 77.1%), capture ran slightly or noticeably below source FPS on 60 FPS / 4K and detection became the bottleneck.
+
 ### Entry 59 — Sources, step 2: Generate and probe 8 test media files
 - **What:** Generated 8 looped `32.0 s` test media files (`640x360` H.264 24fps mp4, `1280x720` H.264 30fps mkv, `640x480` MJPEG 25fps avi, `854x480` VP9 30fps webm, `1920x1080` H.264 30fps mp4, `1920x1080` H.264 60fps mp4, `1280x720` HEVC 30fps mp4, and `3840x2160` H.264 30fps mp4) from `data/sample_videos/test.mp4` under `data/test_outputs/sources/media/` and saved `ffprobe` metadata to `data/test_outputs/sources/step2_probe.txt`.
 - **How:** Ran `data/test_outputs/sources/make_media.py` using `ffmpeg -stream_loop -1` and `ffprobe`.
