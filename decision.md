@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 59 — Sources, step 2: Generate and probe 8 test media files
+- **What:** Generated 8 looped `32.0 s` test media files (`640x360` H.264 24fps mp4, `1280x720` H.264 30fps mkv, `640x480` MJPEG 25fps avi, `854x480` VP9 30fps webm, `1920x1080` H.264 30fps mp4, `1920x1080` H.264 60fps mp4, `1280x720` HEVC 30fps mp4, and `3840x2160` H.264 30fps mp4) from `data/sample_videos/test.mp4` under `data/test_outputs/sources/media/` and saved `ffprobe` metadata to `data/test_outputs/sources/step2_probe.txt`.
+- **How:** Ran `data/test_outputs/sources/make_media.py` using `ffmpeg -stream_loop -1` and `ffprobe`.
+- **Why:** To provide deterministic, >=30 s synthetic sources covering container formats, codecs, resolutions up to 4K, and frame rates up to 60 fps.
+
 ### Entry 58 — Sources, step 1: Document accepted source kinds, backends, and UI options
 - **What:** Audited `backend/app/capture/base.py`, `backend/app/capture/manager.py`, `backend/app/capture/worker.py`, and `frontend/src/pages/SourcesPage.tsx`, saving the exact acceptance matrix to `data/test_outputs/sources/step1_accepts.txt`.
 - **How:** Inspected `SourceKind`, `_validate_source`, `_open_capture`, `mask_uri_credentials`, and the Sources UI form.
