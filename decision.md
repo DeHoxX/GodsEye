@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 70 — Sources 2, step 5: Test real RTSP authentication and mask credentials persisted in SQLite
+
+- **What**: Configured local MediaMTX v1.21.4 with mandatory internal authentication for both publish and read, tested valid vs wrong RTSP credentials end-to-end (`data/test_outputs/sources2/test_step5_auth.py`), and fixed a credential leak found in the SQLite `sources` table (`repositories.py:15,92`) with `backend/tests/test_step5_db_masking.py` (`1 failed` before -> `1 passed` after).
+- **How**: Verified valid credentials connected cleanly (`state=connected`, `1280x720`, `cap_fps=31.64`), while wrong password entered `reconnecting` with `last_error="Could not connect to RTSP stream"`, retry intervals `[3.8, 5.87, 6.31] s` (before fix: `[4.8, 2.64, 7.01] s`), and `/api/health` max `27.0 ms` (`mean=4.7 ms`, `< 2000 ms`). Auditing before the fix found raw `user:pass@` persisted in SQLite `sources.uri`; updating `GodsEyeRepository.upsert_source` to persist `mask_uri_credentials(cfg.uri)` reduced `Select-String` matches across `backend_run.log`, API JSON, SQLite `sources`, and frontend `/api/*` proxy responses to `0` (`step5_selectstring.txt`).
+- **Why**: Ensures persisted source rows in SQLite cannot expose camera passwords on disk, matching the masking already enforced in API responses and logs.
+
 ### Entry 69 — Sources 2, step 4: Diagnose MJPEG-over-HTTP ~13.76 FPS limit as external to GodsEyE
 
 - **What**: Measured the local `http://127.0.0.1:8556/mjpeg` stream without GodsEyE (`data/test_outputs/sources2/test_step4_mjpeg.py`, output `step4_mjpeg.txt`) using four checks: producer rate, raw `urllib` multipart HTTP client, standalone `ffmpeg`, and plain `cv2.VideoCapture` loop.
