@@ -103,6 +103,18 @@ class PerceptionPipeline:
                 "source_id,frame_id,wall_ms,mono_s,class_name,track_id,confidence,x1,y1,x2,y2\n"
             )
 
+        stage_trace_fp = None
+        if os.environ.get("GODSEYE_STAGE_TRACE") == "1":
+            stage_run_tag = os.environ.get("GODSEYE_STAGE_TRACE_RUN", "run")
+            stage_path = settings.test_outputs_dir / "sources2" / f"stage_{stage_run_tag}.csv"
+            stage_path.parent.mkdir(parents=True, exist_ok=True)
+            stage_trace_fp = stage_path.open("w", encoding="utf-8", buffering=1)
+            stage_trace_fp.write(
+                "source_id,frame_id,width,height,decode_read_ms,preprocess_ms,"
+                "yolo_tracker_ms,overlay_draw_ms,jpeg_encode_ms,raw_jpeg_ms,"
+                "event_engine_ms,pipeline_total_ms\n"
+            )
+
         try:
             while not self._stop_event.is_set():
                 item = self.capture_worker.latest_slot.get_latest(
@@ -115,18 +127,29 @@ class PerceptionPipeline:
 
                 new_seq, packet = item
                 last_capture_seq = new_seq
+                t_pipe0 = time.perf_counter()
+                preprocess_ms = 0.0
+                yolo_tracker_ms = 0.0
 
                 skip = max(1, self.config.frame_skip)
                 should_detect = (self._processed_count % skip) == 0
                 self._processed_count += 1
 
                 if should_detect:
+                    t_det0 = time.perf_counter()
                     try:
                         detections = self.detector.track_frame(packet.bgr, self._tracker)
                         self._last_detections = detections
                     except Exception as exc:  # pragma: no cover - defensive runtime guard
                         logger.exception("Detection failed for source %s: %s", self.config.id, exc)
                         detections = self._last_detections
+                    det_wall_ms = (time.perf_counter() - t_det0) * 1000.0
+                    det_timings = getattr(self.detector, "last_stage_timings", None)
+                    if isinstance(det_timings, dict) and "yolo_tracker_ms" in det_timings:
+                        preprocess_ms = float(det_timings.get("preprocess_ms", 0.0))
+                        yolo_tracker_ms = float(det_timings.get("yolo_tracker_ms", det_wall_ms))
+                    else:
+                        yolo_tracker_ms = det_wall_ms
 
                     if detect_trace_fp is not None:
                         if detections:
@@ -169,6 +192,7 @@ class PerceptionPipeline:
                     else None
                 )
 
+                overlay_timings: dict[str, float] | None = {} if stage_trace_fp is not None else None
                 jpeg_bytes, out_w, out_h = render_overlay_and_encode(
                     packet.bgr,
                     detections,
@@ -177,10 +201,15 @@ class PerceptionPipeline:
                     detection_fps=self.detection_fps,
                     dropped_frames=total_dropped,
                     roi_polygons=roi_polygons,
+                    stage_timings=overlay_timings,
                 )
+                t_raw0 = time.perf_counter()
                 raw_jpeg_bytes = encode_raw_jpeg(packet.bgr)
+                raw_jpeg_ms = (time.perf_counter() - t_raw0) * 1000.0
 
+                event_engine_ms = 0.0
                 if should_detect and self.event_bus is not None:
+                    t_ev0 = time.perf_counter()
                     all_candidates = []
                     if self.event_engine is not None:
                         try:
@@ -198,6 +227,7 @@ class PerceptionPipeline:
                             "candidate_event",
                             {"candidate": cand, "jpeg_bytes": jpeg_bytes},
                         )
+                    event_engine_ms = (time.perf_counter() - t_ev0) * 1000.0
 
                 annotated = AnnotatedFramePacket(
                     source_id=self.config.id,
@@ -215,6 +245,18 @@ class PerceptionPipeline:
                     raw_jpeg_bytes=raw_jpeg_bytes,
                 )
                 self.annotated_slot.put(annotated)
+                if stage_trace_fp is not None:
+                    total_pipe_ms = (time.perf_counter() - t_pipe0) * 1000.0
+                    draw_ms = (overlay_timings or {}).get("overlay_draw_ms", 0.0)
+                    enc_ms = (overlay_timings or {}).get("jpeg_encode_ms", 0.0)
+                    stage_trace_fp.write(
+                        f"{self.config.id},{packet.frame_id},{packet.width},{packet.height},"
+                        f"{packet.read_ms:.3f},{preprocess_ms:.3f},{yolo_tracker_ms:.3f},"
+                        f"{draw_ms:.3f},{enc_ms:.3f},{raw_jpeg_ms:.3f},"
+                        f"{event_engine_ms:.3f},{total_pipe_ms:.3f}\n"
+                    )
         finally:
             if detect_trace_fp is not None:
                 detect_trace_fp.close()
+            if stage_trace_fp is not None:
+                stage_trace_fp.close()

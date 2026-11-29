@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import cv2
 import numpy as np
 
@@ -28,11 +30,13 @@ def render_overlay_and_encode(
     detection_fps: float,
     dropped_frames: int,
     roi_polygons: list[list[list[float]]] | None = None,
+    stage_timings: dict[str, float] | None = None,
 ) -> tuple[bytes, int, int]:
     """Draw emerald (#10B981) bounding boxes, lime (#A3E635) track IDs, and optional ROI polygons.
 
     Returns ``(jpeg_bytes, output_width, output_height)``.
     """
+    t_draw0 = time.perf_counter()
     canvas = frame_bgr.copy()
     h, w = canvas.shape[:2]
 
@@ -126,6 +130,7 @@ def render_overlay_and_encode(
         cv2.LINE_AA,
     )
 
+    t_draw1 = time.perf_counter()
     if w > settings.max_stream_width:
         scale = settings.max_stream_width / float(w)
         out_w = settings.max_stream_width
@@ -141,6 +146,10 @@ def render_overlay_and_encode(
     )
     if not ok:
         raise RuntimeError("Failed to JPEG-encode annotated frame")
+    t_enc1 = time.perf_counter()
+    if stage_timings is not None:
+        stage_timings["overlay_draw_ms"] = (t_draw1 - t_draw0) * 1000.0
+        stage_timings["jpeg_encode_ms"] = (t_enc1 - t_draw1) * 1000.0
 
     return encoded.tobytes(), out_w, out_h
 

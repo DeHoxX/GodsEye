@@ -50,6 +50,7 @@ class FramePacket:
     bgr: np.ndarray
     width: int
     height: int
+    read_ms: float = 0.0
 
 
 @dataclass(slots=True)

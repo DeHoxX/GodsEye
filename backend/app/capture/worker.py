@@ -290,6 +290,7 @@ class CaptureWorker:
                         bgr=frame,
                         width=w,
                         height=h,
+                        read_ms=read_ms,
                     )
                     self.latest_slot.put(packet)
                     if trace_fp is not None:

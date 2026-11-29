@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 66 — Sources 2, step 1: Add GODSEYE_STAGE_TRACE and profile 720p, 1080p, and 4K
+
+- **What**: Added `GODSEYE_STAGE_TRACE=1` (off by default) buffered CSV timing across capture and perception (`base.py:50-53`, `worker.py:200-203,277-286`, `detector.py:111-147`, `overlay.py:24-175`, `pipeline.py:106-262`), verified off-by-default behavior in `backend/tests/test_stage_trace.py` (`2 passed in 5.42s`), and profiled `1280x720`, `1920x1080`, and `3840x2160` 30 fps files for 40 s each (`data/test_outputs/sources2/step1_profile.txt`).
+- **How**: Recorded `decode_read_ms`, `preprocess_ms`, `yolo_tracker_ms`, `overlay_draw_ms`, `jpeg_encode_ms`, `raw_jpeg_ms`, `event_engine_ms`, and `pipeline_total_ms` into `stage_<file>.csv` using `profile_stages.py` with VLM off.
+- **Why**: At both 1080p (`30.378 ms` mean / `23.217 ms` p50) and 4K (`57.651 ms` mean / `45.880 ms` p50), `yolo_tracker_ms` is the single largest individual stage (passing full high-res BGR frames into Ultralytics/ByteTrack instead of downscaling once beforehand). Overlay + double JPEG encoding (`overlay_draw_ms` + `jpeg_encode_ms` + `raw_jpeg_ms`) combines to `29.383 ms` at 1080p (`47%` of `62.233 ms` total) and `67.439 ms` at 4K (`52%` of `130.816 ms` total), including unconditional `raw_jpeg` encoding on every frame.
+
 ### Entry 65 — Sources, step 8: Verify cleanup, backend pytest, and frontend build
 
 - **What**: Stopped the test backend daemon, confirmed no test servers/ports (`8000`, `8554`, `8555`, `8556`) or worker processes (`mediamtx`, `ffmpeg`, `uvicorn`) remain active (`data/test_outputs/sources/step8_ports.txt`), and ran full backend and frontend verification.

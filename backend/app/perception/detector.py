@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -43,6 +44,7 @@ class YoloByteTracker:
         self._conf = conf if conf is not None else settings.yolo_conf
         self._imgsz = imgsz if imgsz is not None else settings.yolo_imgsz
         self._infer_lock = threading.Lock()
+        self.last_stage_timings: dict[str, float] = {}
 
         self.cuda_available = bool(torch.cuda.is_available())
         self.device = "cuda:0" if self.cuda_available else "cpu"
@@ -112,6 +114,7 @@ class YoloByteTracker:
         tracker: BYTETracker,
     ) -> list[TrackDetection]:
         """Run YOLO inference under lock and update the source's ByteTrack state."""
+        t0 = time.perf_counter()
         with self._infer_lock:
             results = self._model.predict(
                 frame_bgr,
@@ -123,13 +126,25 @@ class YoloByteTracker:
             )
 
         result = results[0]
+        speed = getattr(result, "speed", None)
+        pre_ms = float(speed.get("preprocess", 0.0)) if isinstance(speed, dict) else 0.0
         names = result.names
         boxes = result.boxes
         det_np = boxes.cpu().numpy() if boxes is not None else None
         if det_np is None:
+            total_ms = (time.perf_counter() - t0) * 1000.0
+            self.last_stage_timings = {
+                "preprocess_ms": pre_ms,
+                "yolo_tracker_ms": max(0.0, total_ms - pre_ms),
+            }
             return []
 
         tracked = tracker.update(det_np, frame_bgr)
+        total_ms = (time.perf_counter() - t0) * 1000.0
+        self.last_stage_timings = {
+            "preprocess_ms": pre_ms,
+            "yolo_tracker_ms": max(0.0, total_ms - pre_ms),
+        }
         if tracked is None or len(tracked) == 0:
             return []
 
