@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 69 — Sources 2, step 4: Diagnose MJPEG-over-HTTP ~13.76 FPS limit as external to GodsEyE
+
+- **What**: Measured the local `http://127.0.0.1:8556/mjpeg` stream without GodsEyE (`data/test_outputs/sources2/test_step4_mjpeg.py`, output `step4_mjpeg.txt`) using four checks: producer rate, raw `urllib` multipart HTTP client, standalone `ffmpeg`, and plain `cv2.VideoCapture` loop.
+- **How**: Ran 10 s producer/HTTP measurements and 20 s `ffmpeg` (`-f null -`) and `cv2.VideoCapture(CAP_FFMPEG)` read loops against the same test MJPEG broadcaster.
+- **Why**: While the `ffmpeg image2pipe` producer generated `30.00 FPS` (`300 frames in 10.00 s`), every external HTTP consumer saw the same ~13 FPS ceiling: raw `urllib` HTTP client `13.36 FPS` (`134 frames in 10.03 s`), `ffmpeg` alone `12.94 FPS` (`266 frames in 20.56 s`), and plain `cv2.VideoCapture` `13.20 FPS` (`264 frames in 20.00 s`, mean `read_ms=75.75 ms`). This matches GodsEyE's `13.76 FPS`, proving the limit sits in the Python HTTP test server/loopback MJPEG transport rather than GodsEyE app code, so no app fix was made.
+
 ### Entry 68 — Sources 2, step 3: Zero stale capture_fps and detection_fps when not connected
 
 - **What**: Fixed `SourceManager._to_public` (`manager.py:89-103`) to return `capture_fps=0.0` and `detection_fps=0.0` whenever `state != "connected"`, and reset `self.capture_fps = 0.0` inside `CaptureWorker._set_state` (`worker.py:81-86`) on disconnect so reconnect recovery does not blend stale EMA peaks.
