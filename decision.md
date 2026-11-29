@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 56 — Detect trace, step 3: Analyze per-frame detections and replay EventEngine
+- **What:** Ran `data/test_outputs/detect_trace/analyze_detect.py` on `detections_run180.csv` and `events.json`, writing `data/test_outputs/detect_trace/analysis.txt`.
+- **How:** Computed frame/class counts, bottle and person gap statistics, matched `events.json` to gaps, and replayed all recorded frames through `EventEngine()`.
+- **Why:** In the 180 s window (`2695` frames, `15` zero-detection frames), `person` (`2683` rows, max gap `0.281 s`, `0` gaps `> 0.5 s`) and `chair` (`142` rows) were detected, and `EventEngine()` replay agreed `100%` (`AGREE=True`) with `events.json`. However, `0` `bottle` detections occurred in this run, so the data **cannot decide** whether a `3.0 s` grace is enough for the bottle.
+
 ### Entry 55 — Detect trace, step 2: Run 180 s webcam capture with per-frame detection trace
 - **What:** Passed the Step 2 brightness gate (`avg_5_means = 221.52 >= 80`, `8.27 fps` pre; `126.53`, `12.31 fps` post), ran the backend for `180 s` with `GODSEYE_CAPTURE_TRACE=1` and `GODSEYE_DETECT_TRACE=1`, and saved `api.csv`, `detections_run180.csv`, `events.json` (`26` events), `descriptions.json` (`11` descriptions), and snapshots at `t=30, 90, 150 s` under `data/test_outputs/detect_trace/`.
 - **How:** Verified port `8000` had no listener, added webcam index `0` via `POST /api/sources`, ran `run_180s.py`, then stopped the backend before the post-run brightness check.
