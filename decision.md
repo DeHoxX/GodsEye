@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 65 — Sources, step 8: Verify cleanup, backend pytest, and frontend build
+
+- **What**: Stopped the test backend daemon, confirmed no test servers/ports (`8000`, `8554`, `8555`, `8556`) or worker processes (`mediamtx`, `ffmpeg`, `uvicorn`) remain active (`data/test_outputs/sources/step8_ports.txt`), and ran full backend and frontend verification.
+- **How**: Ran `pytest` (`39 passed in 44.57s`, saved in `step6_full_pytest.txt`), `npx tsc --noEmit` (`TSC_EXIT=0`), and `npm run build` (`BUILD_EXIT=0`, saved in `step8_frontend.txt`), plus final `git status` and `git log --oneline -10` (`step8_git.txt`).
+- **Why**: Ensures no orphaned test servers remain on local ports and confirms the HLS pacing fix and documentation left both backend and frontend clean and green.
+
 ### Entry 64 — Sources, step 7: Document source support matrix in docs/SOURCES.md
 
 - **What**: Created `docs/SOURCES.md` summarizing accepted source types (`file`, `rtsp`, `webcam`), exact measured performance across all tested file formats, RTSP, HLS (before/after fix), MJPEG-over-HTTP, and 3-source concurrency, plus the list of untested source types.
