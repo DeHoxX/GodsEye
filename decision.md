@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 51 — Left diag, step 3: Add synthetic 15 FPS pytest reproducing spurious left event
+- **What:** Added `backend/tests/test_left_repro.py` feeding `EventEngine` 3 s of `person` `track_id=1`, `1.6 s` of empty detections, and 3 s of `person` `track_id=2` at the same bbox `(100, 80, 220, 320)`, and saved the failing run to `data/test_outputs/left_diag/step3_repro.txt`.
+- **How:** Ran `.venv/Scripts/python.exe -m pytest -s -v tests/test_left_repro.py`.
+- **Why:** Confirmed that before any fix, `EventEngine` emits `person #1 left scene` + `count_changed (1->0)` at `t=4.467s (f=67)` and `person #2 entered scene` + `count_changed (0->1)` at `t=4.733s (f=71)`.
+
 ### Entry 50 — Left diag, step 2: Replay Run A and B event and trace logs
 - **What:** Replayed `events_A/B.json`, `trace_A/B.csv`, and `api_A/B.csv` from `data/test_outputs/webcam_retest_v2/` via `data/test_outputs/left_diag/replay.py`, saving results to `data/test_outputs/left_diag/step2_replay.txt`.
 - **How:** Listed all `entered`/`left` events with `track_id`, `class`, and `metadata`, measured gaps between each `"left"` and next `"entered"`, checked `api_*.csv` `active_tracks` in `[t-3s, t+3s]`, and checked whether saved artifacts contain per-frame detections.
