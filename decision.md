@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 72 — Sources 2, step 7: Update docs/SOURCES.md with profiled limits, auth, reconnect, and concurrency results
+
+- **What**: Updated `docs/SOURCES.md` with exact measurements from Steps 1–6: Step 2 high-resolution before/after `detection_fps` and `drop_delta` (`1080p30` `18.49 -> 28.10`, `4K30` `8.55 -> 18.26`, `720p30` `30.00`), Step 3 zeroed FPS on reconnect, Step 4 external MJPEG HTTP ~13 FPS diagnosis, Step 5 MediaMTX auth and zero-leak SQLite masking result, and Step 6 three-source 720p30 concurrency table (`14.58 / 14.51 / 14.55`, total `43.63` FPS).
+- **How**: Replaced batch 1 placeholder wording in `docs/SOURCES.md` using verified outputs from `data/test_outputs/sources2/` and explicitly noted what remains untested (e.g., `1080p60` post-Step 2, real LAN IP cameras, screen capture, YouTube).
+- **Why**: Keeps `docs/SOURCES.md` strictly accurate and aligned with current code and measured hardware limits.
+
 ### Entry 71 — Sources 2, step 6: Benchmark 3 concurrent 720p30 file sources and verify detector fairness
 
 - **What**: Ran three simultaneous `1280x720` 30 fps `file` sources (`h264_1280x720_30fps.mkv`) for 60 s with VLM off (`data/test_outputs/sources2/test_step6_concurrent.py`, output `step6_concurrent.txt` and `step6_concurrent.csv`), without changing application code.

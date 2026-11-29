@@ -2,36 +2,47 @@
 
 ## Accepted Source Inputs
 
-- **API (`POST /api/sources`, `backend/app/capture/manager.py`, `base.py`)**:
+- **API (`POST /api/sources`, `backend/app/capture/manager.py`, `base.py`, `db/repositories.py`)**:
   - `file`: local file path (absolute or relative to repo root; must exist on disk). Uses `CAP_PROP_FPS` (or `30.0` if missing/out of range) unless `target_fps` is set; supports `loop_file`.
-  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000`), masks credentials (`scheme://***:***@host/...`) in API responses, reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), and after step 6 paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset.
+  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000`), masks credentials (`scheme://***:***@host/...`) in API responses and SQLite `sources` persistence (`repositories.py:92`), reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), zeros `capture_fps` and `detection_fps` whenever `state != "connected"`, and paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset.
   - `webcam`: non-negative integer camera index (e.g., `"0"`), opened via `CAP_DSHOW` on Windows then default backend.
+- **High-Resolution & Streaming Behaviour (`detector.py`, `overlay.py`, `pipeline.py`)**:
+  - Frames wider than `max_stream_width` (`1280`) are downscaled once via `cv2.INTER_AREA` before `YOLO.predict` and scaled back to source coordinates (inputs `<= 1280` such as `720p` and `768x432` remain unresized).
+  - Overlay drawing and browser JPEG encoding are skipped when zero WS/MJPEG stream consumers are connected (rendered lazily on snapshot or event candidates), and VLM `raw_jpeg` is encoded on demand instead of every frame.
 - **UI (`frontend/src/pages/SourcesPage.tsx`)**: Exposes `file` ("Video File"), `rtsp` ("RTSP / IP Camera"), and `webcam` ("Local Webcam"), optional `target_fps` (`1–60`), and `loop_file` for files.
 
-## Tested Sources (`t=10..40 s` or `t=10..60 s` steady-state averages, VLM OFF)
+## Tested Sources & Measured Limits (VLM OFF)
 
-| Source Type | Input / Stream | Status | Cap FPS | Det FPS | Drop Delta | CPU / GPU / VRAM |
+### File Formats & Resolution Scaling (`t=10..40 s` steady-state averages)
+
+| Source Type | Input / Stream | Status | Cap FPS | Det FPS | Drop Delta | Notes |
 | :--- | :--- | :--- | ---: | ---: | ---: | :--- |
-| File (MP4 H.264) | `640x360` @ 24 fps (`32 s`, looped) | OK | 25.40 | 25.41 | 7 | 60.5% / 43.3% / 228 MiB |
-| File (MKV H.264) | `1280x720` @ 30 fps (`32 s`, looped) | OK | 29.56 | 26.33 | 79 | 66.5% / 45.3% / 230 MiB |
-| File (AVI MJPEG) | `640x480` @ 25 fps (`32 s`, looped) | OK | 26.31 | 25.86 | 8 | 54.9% / 48.2% / 228 MiB |
-| File (WebM VP9) | `854x480` @ 30 fps (`32 s`, looped) | OK | 30.86 | 30.30 | 50 | 51.8% / 51.3% / 243 MiB |
-| File (MP4 H.264) | `1920x1080` @ 30 fps (`32 s`, looped) | OK (det bottleneck) | 28.99 | 15.18 | 364 | 52.7% / 34.2% / 242 MiB |
-| File (MP4 H.264) | `1920x1080` @ 60 fps (`32 s`, looped) | OK (below src FPS) | 45.95 | 14.59 | 794 | 53.6% / 35.8% / 229 MiB |
-| File (MP4 HEVC) | `1280x720` @ 30 fps (`32 s`, looped) | OK | 29.05 | 29.24 | 13 | 40.0% / 48.5% / 229 MiB |
-| File (MP4 H.264) | `3840x2160` @ 30 fps (`32 s`, looped) | OK (below src FPS) | 25.29 | 6.09 | 497 | 77.1% / 31.5% / 239 MiB |
-| RTSP (MediaMTX TCP) | `rtsp://127.0.0.1:8554/cam1` (`1280x720` 30 fps, 60 s) | OK | 31.95 | 26.92 | 255 | 68.4% / 45.7% / 253 MiB |
-| RTSP Reconnect | 15 s publisher kill & restart on `cam1` | OK (~4 s recovery) | — | — | — | `reconnecting` at 1.0 s; `connected` 4.0 s after restart |
-| RTSP Errors & Masking | `/nope` path + credentialed `rtsp://` URI | OK (`secret_in_api=False`) | — | — | — | `/api/health` 2.0–22.1 ms; password absent from logs |
-| Concurrent (3 sources) | 2 RTSP (`720p30`, `360p24`) + 1 File (`360p24`), 40 s | OK (all `connected`) | 31.47 / 26.29 / 24.97 | 13.35 / 13.45 / 13.43 | — | GPU shared fairly (~40 total det FPS) |
-| HTTP HLS (`.m3u8`) before fix | `1280x720` @ 30 fps via `http.server` (60 s) | Bursting >2x FPS | 63.72 | 16.39 | 1252 | 39.5% / 19.3% / 319 MiB |
-| HTTP HLS (`.m3u8`) after fix | Same stream after `CAP_PROP_FPS` HTTP fix (40 s) | OK (paced) | 28.22 | 23.84 | 157 | 75.6% / 42.5% / 261 MiB |
-| HTTP MJPEG | `multipart/x-mixed-replace` `1280x720` (60 s) | OK (13.8 FPS ceiling) | 13.76 | 13.97 | 8 | 36.0% / 35.1% / 321 MiB |
+| File (MP4 H.264) | `640x360` @ 24 fps (`32 s`, looped) | OK (batch 1) | 25.40 | 25.41 | 7 | CPU 60.5%, GPU 43.3%, VRAM 228 MiB |
+| File (AVI MJPEG) | `640x480` @ 25 fps (`32 s`, looped) | OK (batch 1) | 26.31 | 25.86 | 8 | CPU 54.9%, GPU 48.2%, VRAM 228 MiB |
+| File (WebM VP9) | `854x480` @ 30 fps (`32 s`, looped) | OK (batch 1) | 30.86 | 30.30 | 50 | CPU 51.8%, GPU 51.3%, VRAM 243 MiB |
+| File (MP4 HEVC) | `1280x720` @ 30 fps (`32 s`, looped) | OK (batch 1) | 29.05 | 29.24 | 13 | CPU 40.0%, GPU 48.5%, VRAM 229 MiB |
+| File (MKV H.264) | `1280x720` @ 30 fps (`32 s`, looped) | OK (after Step 2) | 30.06 | 30.00 | 6 | Batch 1: 29.56 cap / 26.33 det; Stage baseline: 30.15 det (`drop_delta=26`) -> 30.00 (`6`) |
+| File (MP4 H.264) | `1920x1080` @ 30 fps (`32 s`, looped) | OK (after Step 2) | 29.00 | 28.10 | 14 | Before Step 2: 18.49 det (`drop_delta=282`) -> After Step 2: 28.10 det (`14`) |
+| File (MP4 H.264) | `1920x1080` @ 60 fps (`32 s`, looped) | Below src FPS (batch 1) | 45.95 | 14.59 | 794 | Not re-tested after Step 2 |
+| File (MP4 H.264) | `3840x2160` @ 30 fps (`32 s`, looped) | 18.3 det FPS ceiling (after Step 2) | 28.54 | 18.26 | 264 | Before Step 2: 8.55 det (`drop_delta=530`) -> After Step 2: 18.26 det (`264`); CPU decode (`25.2 ms`) + downscale (`25.8 ms`) + YOLO (`33.1 ms`) |
 
-## NOT Tested in This Batch
+### Streaming, Authentication, Reconnect & Concurrency
 
-- **Real hardware IP camera (LAN RTSP/ONVIF)**: Not tested against a physical PoE/Wi-Fi camera, so vendor RTSP quirks, digest-auth HTTP 401 rejections, and LAN jitter remain unverified here.
+| Scenario | Input / Config | Status | Measured Behaviour |
+| :--- | :--- | :--- | :--- |
+| RTSP (MediaMTX TCP) | `rtsp://127.0.0.1:8554/cam1` (`1280x720` 30 fps, 60 s) | OK | `31.95` cap FPS, `26.92` det FPS, `drop_delta=255`, CPU 68.4%, GPU 45.7% |
+| RTSP Auth (MediaMTX `internal`) | Valid credentials (`cam:***`) vs wrong password | OK | Valid: `connected`, `cap_fps=31.64`. Wrong password: `reconnecting`, `last_error='Could not connect to RTSP stream'`, retry deltas `[3.8, 5.87, 6.31] s`, `/api/health` max `27.0 ms` (`mean=4.7 ms`). Credential masking verified with zero leaks (`Select-String` count `0`) across logs, API responses, SQLite `sources`, and frontend proxy JSON. |
+| RTSP Reconnect | 15 s publisher kill & restart on `cam1` | OK | `state=reconnecting`, `capture_fps=0.00`, `detection_fps=0.00` for every second while disconnected (`t=0.00..18.12 s`); reconnected at `t=19.14 s` and resumed at `~31–32` FPS with zero stale EMA spike |
+| HTTP HLS (`.m3u8`) | `1280x720` @ 30 fps via `http.server` (40 s post-fix) | OK (paced) | Before fix: `63.72` cap / `16.39` det FPS (`drop_delta=1252`). After fix: `28.22` cap / `23.84` det FPS (`drop_delta=157`) |
+| HTTP MJPEG | `multipart/x-mixed-replace` `1280x720` | External ~13 FPS limit | App: `13.76` FPS; standalone diagnostic: producer `30.00 FPS`, raw HTTP `13.36 FPS`, `ffmpeg` `12.94 FPS`, plain `cv2.VideoCapture` `13.20 FPS` (bottle-necked outside GodsEyE) |
+| Concurrent (3 x 720p30 files) | 3 x `h264_1280x720_30fps.mkv` (60 s, `t=10..60 s`) | Fair (no starvation) | Per-source `cap_fps`: `29.87 / 30.07 / 29.87`; per-source `avg_det_fps`: `14.58 / 14.51 / 14.55` (`total=43.63`); `drop_delta`: `667 / 679 / 668`; CPU `44.5%`, GPU `66.5%`, VRAM `225 MiB` |
+| Concurrent (mixed RTSP + File) | 2 RTSP (`720p30`, `360p24`) + 1 File (`360p24`), 40 s | OK | All `connected` at `31.47 / 26.29 / 24.97` cap FPS and `13.35 / 13.45 / 13.43` det FPS |
+
+## NOT Tested / Known Limits
+
+- **1080p @ 60 fps and concurrent RTSP after Step 2**: Not re-measured after Step 2 optimizations.
+- **Real hardware IP camera (LAN RTSP/ONVIF)**: Not tested against a physical PoE/Wi-Fi camera, so vendor RTSP quirks, digest-auth variations, and LAN jitter remain unverified.
 - **Phone IP-camera app (e.g., IP Webcam / DroidCam MJPEG or RTSP over Wi-Fi)**: Not tested live; expected to behave like RTSP or MJPEG-over-HTTP if it exposes a direct stream URL without a web wrapper.
 - **Screen capture (desktop / window / GDI / DXGI grab)**: Not implemented or accepted as a `SourceKind` (`CaptureWorker` only accepts `file`, `rtsp`, or `webcam` integer indices).
 - **YouTube / web-page video URLs**: Not supported directly because OpenCV `VideoCapture` expects a raw media or playlist stream URL, not an HTML page (requires external extraction such as `yt-dlp`).
-- **Physical local webcam (index `0`) in this run**: Not re-tested in this source-coverage batch (previously verified separately under lit-room conditions in `decision.md` Entries 47–57).
+- **Physical local webcam (index `0`) in these source-coverage runs**: Not re-tested in this batch (previously verified separately under lit-room conditions in `decision.md` Entries 47–57).
