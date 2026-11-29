@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 58 — Sources, step 1: Document accepted source kinds, backends, and UI options
+- **What:** Audited `backend/app/capture/base.py`, `backend/app/capture/manager.py`, `backend/app/capture/worker.py`, and `frontend/src/pages/SourcesPage.tsx`, saving the exact acceptance matrix to `data/test_outputs/sources/step1_accepts.txt`.
+- **How:** Inspected `SourceKind`, `_validate_source`, `_open_capture`, `mask_uri_credentials`, and the Sources UI form.
+- **Why:** The API accepts `webcam` (integer index `>= 0`), `rtsp` (`rtsp://`, `rtsps://`, `http://`, `https://` opened via `CAP_FFMPEG` fallback default), and `file` (existing file opened via `cv2.VideoCapture`), while the UI exposes `"Video File"`, `"RTSP / IP Camera"`, and `"Local Webcam"`.
+
 ### Entry 57 — Detect trace, step 4: Verify full backend tests and frontend build
 - **What:** Verified all `36/36` backend pytest cases pass (`39.90s`, `data/test_outputs/detect_trace/step4_pytest.txt`), `npx tsc --noEmit` exits `0` (`step4_tsc.txt`), and `npm run build` succeeds (`built in 5.48s`, `step4_build.txt`).
 - **How:** Ran full pytest in `backend` and TypeScript + Vite build in `frontend`.
