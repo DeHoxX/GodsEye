@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 49 — Left diag, step 1: Inspect EventEngine and ByteTrack/YOLO settings
+- **What:** Read `backend/app/events/engine.py` (lines 1–265), `backend/app/perception/detector.py` (lines 1–154), `backend/app/perception/pipeline.py` (lines 1–120), `backend/app/config.py`, and Ultralytics `bytetrack.yaml` to trace how tracks and `"left"` events work, saving excerpts to `data/test_outputs/left_diag/step1_code.txt`.
+- **How:** Inspected `TrackStateEntry`, `EventEngine.process_detections()`, `YoloByteTracker._tracker_cfg`, and `settings.yolo_conf`.
+- **Why:** `EventEngine` keys tracks strictly by integer `track_id` (`confirm_hits=3`, `disappear_grace_sec=1.5`) with no cross-ID box/IoU continuity, while `YoloByteTracker` runs YOLO at `yolo_conf=0.35` with ByteTrack `track_buffer=45`, `track_high_thresh=0.45`, `track_low_thresh=0.15`, `new_track_thresh=0.45`, `match_thresh=0.70`, `fuse_score=True`.
+
 ### Entry 48 — Webcam re-test v2, step 1: Record lit-room 180 s runs with brightness gate
 - **What:** Repeated the two 180 s webcam runs (`Run A` monitor closed, `Run B` monitor open in Playwright Chromium) with pre/post brightness gates under `data/test_outputs/webcam_retest_v2/`. The test in Entry 47 was invalid because the image was dark.
 - **How:** Verified port 8000 had no listener, ran the brightness gate (`avg_5_means = 130.82 >= 80`, `12.43 fps` pre; `183.79`, `12.00 fps` post), ran `run_phases.py` for A and B with `GODSEYE_CAPTURE_TRACE=1` and `/api/sources/{id}/snapshot` captures at `t=45, 120, 165 s`, then ran `analyze.py` with manual `PERSON`/`NO_PERSON`/`UNCLEAR` description labelling.
