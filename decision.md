@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 53 — Left diag, step 5: Verify full backend tests and frontend build
+- **What:** Verified all `34/34` backend pytest cases pass (`40.03s`, `data/test_outputs/left_diag/step5_pytest.txt`), `npx tsc --noEmit` exits `0` (`step5_tsc.txt`), and `npm run build` succeeds (`built in 9.43s`, `step5_build.txt`).
+- **How:** Ran full pytest in `backend` and TypeScript + Vite build in `frontend` after the Step 4 `EventEngine` fix.
+- **Why:** Confirmed the `3.0 s` grace window and `IoU >= 0.5` track re-association fix resolves spurious `"left"` events without breaking any existing Milestone A–G tests or frontend build.
+
 ### Entry 52 — Left diag, step 4: Fix EventEngine grace window and IoU track re-association
 - **What:** Raised `EventEngine` default `disappear_grace_sec` from `1.5` to `3.0` s and added `reassociate_iou_threshold = 0.5` in `backend/app/events/engine.py`, plus added a 5 s real-departure and 3-hit confirmation test in `backend/tests/test_left_repro.py` (`2 passed` in `data/test_outputs/left_diag/step4_after.txt`).
 - **How:** When a newly confirmed (`confirm_hits=3`) track matches an unseen confirmed track of the same `class_name` within `disappear_grace_sec=3.0 s` and `IoU >= 0.5`, `EventEngine` carries forward the track state and removes the old ID without emitting `"left"` or a duplicate `"entered"`.
