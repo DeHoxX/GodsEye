@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 67 — Sources 2, step 2: Downscale >1280 px frames before YOLO and encode overlays/JPEGs lazily
+
+- **What**: Reduced high-resolution pipeline latency in `detector.py`, `overlay.py`, `pipeline.py`, `routes_streams.py`, `base.py`, and `vlm/worker.py`, verified by `backend/tests/test_step2_highres_opt.py` (`2 failed, 1 passed` before -> `3 passed` after; full suite `44 passed in 32.55s`) and exact detection-count parity on `data/sample_videos/test.mp4` (`768x432`, 360 frames, before & after both `{'chair': 1, 'dog': 4, 'person': 216}`).
+- **How**: Downscaled frames wider than `max_stream_width` (`1280`) once via `cv2.INTER_AREA` inside `YoloByteTracker.track_frame` and scaled boxes back to source coordinates (leaving `<=1280` inputs such as `720p` and `test.mp4` unchanged), moved resize ahead of `.copy()` and drawing inside `render_overlay_and_encode`, skipped per-frame overlay/JPEG work in `PerceptionPipeline` when zero WS/MJPEG stream consumers exist (rendering lazily on `/snapshot`, first stream frame, or event candidates), and removed eager per-frame `encode_raw_jpeg` in favor of on-demand encoding in `VLMWorker`.
+- **Why**: Over `t=10..40 s` 40 s benchmarks (`step1_profile.txt` vs `step2_profile_after.txt`), `1080p30` `avg_det_fps` jumped from `18.49` to `28.10` (`drop_delta` `282` -> `14`), `4K30` `avg_det_fps` jumped from `8.55` to `18.26` (`drop_delta` `530` -> `264`), and `720p30` held steady at `30.00` FPS (`drop_delta` `26` -> `6`).
+
 ### Entry 66 — Sources 2, step 1: Add GODSEYE_STAGE_TRACE and profile 720p, 1080p, and 4K
 
 - **What**: Added `GODSEYE_STAGE_TRACE=1` (off by default) buffered CSV timing across capture and perception (`base.py:50-53`, `worker.py:200-203,277-286`, `detector.py:111-147`, `overlay.py:24-175`, `pipeline.py:106-262`), verified off-by-default behavior in `backend/tests/test_stage_trace.py` (`2 passed in 5.42s`), and profiled `1280x720`, `1920x1080`, and `3840x2160` 30 fps files for 40 s each (`data/test_outputs/sources2/step1_profile.txt`).

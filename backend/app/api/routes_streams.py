@@ -66,9 +66,16 @@ async def stream_ws(websocket: WebSocket, source_id: str) -> None:
 
     watcher_task = asyncio.create_task(_watch_disconnect())
     last_seq = 0
+    tracked_pipe = None
     try:
         while not disconnect_event.is_set():
             pipeline = manager.get_pipeline(source_id)
+            if pipeline is not tracked_pipe:
+                if tracked_pipe is not None:
+                    tracked_pipe.exit_stream_consumer()
+                tracked_pipe = pipeline
+                if tracked_pipe is not None:
+                    tracked_pipe.enter_stream_consumer()
             if pipeline is None:
                 if not manager.has_source(source_id):
                     await websocket.close(code=4404, reason="Source deleted")
@@ -88,6 +95,8 @@ async def stream_ws(websocket: WebSocket, source_id: str) -> None:
             new_seq, packet = item
             skipped = max(0, new_seq - last_seq - 1) if last_seq > 0 else 0
             last_seq = new_seq
+            if not packet.jpeg_bytes:
+                await asyncio.to_thread(pipeline.ensure_packet_jpeg, packet)
             payload = _encode_ws_packet(packet, skipped)
             await websocket.send_bytes(payload)
     except WebSocketDisconnect:
@@ -95,6 +104,8 @@ async def stream_ws(websocket: WebSocket, source_id: str) -> None:
     except Exception:
         return
     finally:
+        if tracked_pipe is not None:
+            tracked_pipe.exit_stream_consumer()
         watcher_task.cancel()
         await asyncio.gather(watcher_task, return_exceptions=True)
 
@@ -108,34 +119,47 @@ async def stream_mjpeg(source_id: str, request: Request) -> StreamingResponse:
 
     async def frame_generator() -> AsyncIterator[bytes]:
         last_seq = 0
-        while True:
-            if await request.is_disconnected():
-                break
-            pipeline = manager.get_pipeline(source_id)
-            if pipeline is None:
-                if not manager.has_source(source_id):
+        tracked_pipe = None
+        try:
+            while True:
+                if await request.is_disconnected():
                     break
-                await asyncio.sleep(0.1)
-                continue
+                pipeline = manager.get_pipeline(source_id)
+                if pipeline is not tracked_pipe:
+                    if tracked_pipe is not None:
+                        tracked_pipe.exit_stream_consumer()
+                    tracked_pipe = pipeline
+                    if tracked_pipe is not None:
+                        tracked_pipe.enter_stream_consumer()
+                if pipeline is None:
+                    if not manager.has_source(source_id):
+                        break
+                    await asyncio.sleep(0.1)
+                    continue
 
-            item = await asyncio.to_thread(
-                pipeline.annotated_slot.get_latest,
-                last_seq,
-                0.25,
-                True,
-            )
-            if item is None:
-                continue
+                item = await asyncio.to_thread(
+                    pipeline.annotated_slot.get_latest,
+                    last_seq,
+                    0.25,
+                    True,
+                )
+                if item is None:
+                    continue
 
-            new_seq, packet = item
-            last_seq = new_seq
-            yield (
-                b"--frame\r\n"
-                b"Content-Type: image/jpeg\r\n"
-                + f"Content-Length: {len(packet.jpeg_bytes)}\r\n\r\n".encode("ascii")
-                + packet.jpeg_bytes
-                + b"\r\n"
-            )
+                new_seq, packet = item
+                last_seq = new_seq
+                if not packet.jpeg_bytes:
+                    await asyncio.to_thread(pipeline.ensure_packet_jpeg, packet)
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    + f"Content-Length: {len(packet.jpeg_bytes)}\r\n\r\n".encode("ascii")
+                    + packet.jpeg_bytes
+                    + b"\r\n"
+                )
+        finally:
+            if tracked_pipe is not None:
+                tracked_pipe.exit_stream_consumer()
 
     return StreamingResponse(
         frame_generator(),
@@ -165,8 +189,9 @@ async def get_snapshot(source_id: str, request: Request) -> Response:
         )
 
     _, packet = item
+    content = packet.jpeg_bytes or await asyncio.to_thread(pipeline.ensure_packet_jpeg, packet)
     return Response(
-        content=packet.jpeg_bytes,
+        content=content,
         media_type="image/jpeg",
         headers={"Cache-Control": "no-store"},
     )

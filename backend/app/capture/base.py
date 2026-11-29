@@ -81,6 +81,7 @@ class AnnotatedFramePacket:
     inference_ran: bool
     detections: list[TrackDetection]
     raw_jpeg_bytes: bytes | None = None
+    source_bgr: np.ndarray | None = None
 
 
 class LatestSlot(Generic[T]):

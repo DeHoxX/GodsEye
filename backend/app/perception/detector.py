@@ -18,6 +18,7 @@ _yolo_cfg_dir.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("YOLO_CONFIG_DIR", str(_yolo_cfg_dir))
 
 import numpy as np
+import cv2
 import torch
 from ultralytics import YOLO
 from ultralytics.trackers.byte_tracker import BYTETracker
@@ -115,9 +116,23 @@ class YoloByteTracker:
     ) -> list[TrackDetection]:
         """Run YOLO inference under lock and update the source's ByteTrack state."""
         t0 = time.perf_counter()
+        orig_h, orig_w = frame_bgr.shape[:2]
+        det_bgr = frame_bgr
+        scale_x = 1.0
+        scale_y = 1.0
+        explicit_pre_ms = 0.0
+        if orig_w > settings.max_stream_width:
+            t_res0 = time.perf_counter()
+            det_w = settings.max_stream_width
+            det_h = max(1, int(round(orig_h * (det_w / float(orig_w)))))
+            det_bgr = cv2.resize(frame_bgr, (det_w, det_h), interpolation=cv2.INTER_AREA)
+            scale_x = orig_w / float(det_w)
+            scale_y = orig_h / float(det_h)
+            explicit_pre_ms = (time.perf_counter() - t_res0) * 1000.0
+
         with self._infer_lock:
             results = self._model.predict(
-                frame_bgr,
+                det_bgr,
                 conf=self._conf,
                 imgsz=self._imgsz,
                 device=self.device,
@@ -127,7 +142,8 @@ class YoloByteTracker:
 
         result = results[0]
         speed = getattr(result, "speed", None)
-        pre_ms = float(speed.get("preprocess", 0.0)) if isinstance(speed, dict) else 0.0
+        ultra_pre_ms = float(speed.get("preprocess", 0.0)) if isinstance(speed, dict) else 0.0
+        pre_ms = explicit_pre_ms + ultra_pre_ms
         names = result.names
         boxes = result.boxes
         det_np = boxes.cpu().numpy() if boxes is not None else None
@@ -139,7 +155,7 @@ class YoloByteTracker:
             }
             return []
 
-        tracked = tracker.update(det_np, frame_bgr)
+        tracked = tracker.update(det_np, det_bgr)
         total_ms = (time.perf_counter() - t0) * 1000.0
         self.last_stage_timings = {
             "preprocess_ms": pre_ms,
@@ -157,13 +173,22 @@ class YoloByteTracker:
                 if isinstance(names, dict)
                 else str(names[cls_int])
             )
+            if scale_x != 1.0 or scale_y != 1.0:
+                bbox = (
+                    int(round(x1 * scale_x)),
+                    int(round(y1 * scale_y)),
+                    int(round(x2 * scale_x)),
+                    int(round(y2 * scale_y)),
+                )
+            else:
+                bbox = (int(x1), int(y1), int(x2), int(y2))
             detections.append(
                 TrackDetection(
                     track_id=int(track_id),
                     class_id=cls_int,
                     class_name=cls_name,
                     confidence=float(score),
-                    bbox_xyxy=(int(x1), int(y1), int(x2), int(y2)),
+                    bbox_xyxy=bbox,
                 )
             )
         return detections

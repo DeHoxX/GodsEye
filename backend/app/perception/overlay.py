@@ -37,8 +37,17 @@ def render_overlay_and_encode(
     Returns ``(jpeg_bytes, output_width, output_height)``.
     """
     t_draw0 = time.perf_counter()
-    canvas = frame_bgr.copy()
-    h, w = canvas.shape[:2]
+    orig_h, orig_w = frame_bgr.shape[:2]
+    if orig_w > settings.max_stream_width:
+        scale = settings.max_stream_width / float(orig_w)
+        out_w = settings.max_stream_width
+        out_h = max(1, int(round(orig_h * scale)))
+        canvas = cv2.resize(frame_bgr, (out_w, out_h), interpolation=cv2.INTER_AREA)
+    else:
+        scale = 1.0
+        out_w, out_h = orig_w, orig_h
+        canvas = frame_bgr.copy()
+    h, w = out_h, out_w
 
     if roi_polygons:
         for poly in roi_polygons:
@@ -63,6 +72,11 @@ def render_overlay_and_encode(
 
     for det in detections:
         x1, y1, x2, y2 = det.bbox_xyxy
+        if scale != 1.0:
+            x1 = int(round(x1 * scale))
+            y1 = int(round(y1 * scale))
+            x2 = int(round(x2 * scale))
+            y2 = int(round(y2 * scale))
         x1 = max(0, min(w - 1, x1))
         y1 = max(0, min(h - 1, y1))
         x2 = max(0, min(w - 1, x2))
@@ -131,13 +145,6 @@ def render_overlay_and_encode(
     )
 
     t_draw1 = time.perf_counter()
-    if w > settings.max_stream_width:
-        scale = settings.max_stream_width / float(w)
-        out_w = settings.max_stream_width
-        out_h = max(1, int(round(h * scale)))
-        canvas = cv2.resize(canvas, (out_w, out_h), interpolation=cv2.INTER_AREA)
-    else:
-        out_w, out_h = w, h
 
     ok, encoded = cv2.imencode(
         ".jpg",

@@ -51,6 +51,8 @@ class PerceptionPipeline:
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
         self._tracker: Any = detector.create_tracker()
+        self._consumer_lock = threading.Lock()
+        self._stream_consumers: int = 0
 
         self.detection_fps: float = 0.0
         self.active_tracks: int = 0
@@ -87,6 +89,41 @@ class PerceptionPipeline:
             self.event_engine.reset_source(self.config.id)
         if self.module_registry is not None:
             self.module_registry.reset_source(self.config.id)
+
+    def enter_stream_consumer(self) -> None:
+        """Register an active browser stream consumer (WS or MJPEG)."""
+        with self._consumer_lock:
+            self._stream_consumers += 1
+
+    def exit_stream_consumer(self) -> None:
+        """Unregister an active browser stream consumer."""
+        with self._consumer_lock:
+            self._stream_consumers = max(0, self._stream_consumers - 1)
+
+    def ensure_packet_jpeg(self, packet: AnnotatedFramePacket) -> bytes:
+        """Render annotated JPEG lazily if frame was captured without stream consumers."""
+        if packet.jpeg_bytes:
+            return packet.jpeg_bytes
+        if packet.source_bgr is None:
+            return b""
+        roi_polygons = (
+            self.module_registry.get_active_zones(self.config.id)
+            if self.module_registry is not None
+            else None
+        )
+        jpeg_bytes, out_w, out_h = render_overlay_and_encode(
+            packet.source_bgr,
+            packet.detections,
+            frame_id=packet.frame_id,
+            capture_fps=packet.capture_fps,
+            detection_fps=packet.detection_fps,
+            dropped_frames=packet.capture_dropped_frames,
+            roi_polygons=roi_polygons,
+        )
+        packet.jpeg_bytes = jpeg_bytes
+        packet.width = out_w
+        packet.height = out_h
+        return jpeg_bytes
 
     def _run_loop(self) -> None:
         last_capture_seq = 0
@@ -192,20 +229,30 @@ class PerceptionPipeline:
                     else None
                 )
 
-                overlay_timings: dict[str, float] | None = {} if stage_trace_fp is not None else None
-                jpeg_bytes, out_w, out_h = render_overlay_and_encode(
-                    packet.bgr,
-                    detections,
-                    frame_id=packet.frame_id,
-                    capture_fps=self.capture_worker.capture_fps,
-                    detection_fps=self.detection_fps,
-                    dropped_frames=total_dropped,
-                    roi_polygons=roi_polygons,
-                    stage_timings=overlay_timings,
-                )
-                t_raw0 = time.perf_counter()
-                raw_jpeg_bytes = encode_raw_jpeg(packet.bgr)
-                raw_jpeg_ms = (time.perf_counter() - t_raw0) * 1000.0
+                with self._consumer_lock:
+                    has_consumers = self._stream_consumers > 0
+
+                overlay_timings: dict[str, float] | None = None
+                if has_consumers:
+                    overlay_timings = {} if stage_trace_fp is not None else None
+                    jpeg_bytes, out_w, out_h = render_overlay_and_encode(
+                        packet.bgr,
+                        detections,
+                        frame_id=packet.frame_id,
+                        capture_fps=self.capture_worker.capture_fps,
+                        detection_fps=self.detection_fps,
+                        dropped_frames=total_dropped,
+                        roi_polygons=roi_polygons,
+                        stage_timings=overlay_timings,
+                    )
+                else:
+                    jpeg_bytes = b""
+                    if packet.width > settings.max_stream_width:
+                        out_w = settings.max_stream_width
+                        out_h = max(1, int(round(packet.height * (out_w / float(packet.width)))))
+                    else:
+                        out_w, out_h = packet.width, packet.height
+                raw_jpeg_ms = 0.0
 
                 event_engine_ms = 0.0
                 if should_detect and self.event_bus is not None:
@@ -222,6 +269,16 @@ class PerceptionPipeline:
                         except Exception as exc:  # pragma: no cover - defensive runtime guard
                             logger.exception("ModuleRegistry error for source %s: %s", self.config.id, exc)
 
+                    if all_candidates and not jpeg_bytes:
+                        jpeg_bytes, out_w, out_h = render_overlay_and_encode(
+                            packet.bgr,
+                            detections,
+                            frame_id=packet.frame_id,
+                            capture_fps=self.capture_worker.capture_fps,
+                            detection_fps=self.detection_fps,
+                            dropped_frames=total_dropped,
+                            roi_polygons=roi_polygons,
+                        )
                     for cand in all_candidates:
                         self.event_bus.publish_threadsafe(
                             "candidate_event",
@@ -242,7 +299,8 @@ class PerceptionPipeline:
                     capture_dropped_frames=total_dropped,
                     inference_ran=should_detect,
                     detections=detections,
-                    raw_jpeg_bytes=raw_jpeg_bytes,
+                    raw_jpeg_bytes=None,
+                    source_bgr=packet.bgr,
                 )
                 self.annotated_slot.put(annotated)
                 if stage_trace_fp is not None:

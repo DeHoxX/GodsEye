@@ -15,6 +15,7 @@ from app.config import settings
 from app.db.models import DescriptionRecord
 from app.db.repositories import GodsEyeRepository
 from app.events.bus import EventBus
+from app.perception.overlay import encode_raw_jpeg
 from app.vlm.base import AI_DISCLAIMER, DetectorSummary, ProviderHealth, VLMProvider
 
 if TYPE_CHECKING:
@@ -234,7 +235,12 @@ class VLMWorker:
             for ev in recent
         ]
 
-        vlm_jpeg = packet.raw_jpeg_bytes or packet.jpeg_bytes
+        if packet.raw_jpeg_bytes:
+            vlm_jpeg = packet.raw_jpeg_bytes
+        elif packet.source_bgr is not None:
+            vlm_jpeg = encode_raw_jpeg(packet.source_bgr)
+        else:
+            vlm_jpeg = packet.jpeg_bytes
         try:
             result = await self.provider.describe_scene(
                 vlm_jpeg,
@@ -251,7 +257,8 @@ class VLMWorker:
         thumb_name = f"desc_{desc_id}.jpg"
         thumb_path = Path(settings.thumbnails_dir) / thumb_name
         settings.thumbnails_dir.mkdir(parents=True, exist_ok=True)
-        thumb_path.write_bytes(packet.jpeg_bytes)
+        thumb_bytes = packet.jpeg_bytes or vlm_jpeg
+        thumb_path.write_bytes(thumb_bytes)
 
         captured_ms = packet.captured_wall_time_ms if packet.captured_wall_time_ms > 0 else int(time.time() * 1000)
         ts_utc = datetime.fromtimestamp(captured_ms / 1000.0, tz=timezone.utc).isoformat()
