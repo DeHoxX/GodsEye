@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 50 — Left diag, step 2: Replay Run A and B event and trace logs
+- **What:** Replayed `events_A/B.json`, `trace_A/B.csv`, and `api_A/B.csv` from `data/test_outputs/webcam_retest_v2/` via `data/test_outputs/left_diag/replay.py`, saving results to `data/test_outputs/left_diag/step2_replay.txt`.
+- **How:** Listed all `entered`/`left` events with `track_id`, `class`, and `metadata`, measured gaps between each `"left"` and next `"entered"`, checked `api_*.csv` `active_tracks` in `[t-3s, t+3s]`, and checked whether saved artifacts contain per-frame detections.
+- **Why:** In both runs, all 5 `"left"` events in Run A and all 3 `"left"` events in Run B were `class=bottle` (`active_tracks` stayed `1` around every `"left"` because the person track never left), sometimes re-entering with the same ID (`track_id=12` in Run A) and sometimes a new ID (`12->25` in A; `76->99->103` in B). The saved logs do not contain per-frame detections or track IDs, so they cannot prove whether YOLO missed frames for `>= 1.5 s` or ByteTrack dropped/switched IDs continuously.
+
 ### Entry 49 — Left diag, step 1: Inspect EventEngine and ByteTrack/YOLO settings
 - **What:** Read `backend/app/events/engine.py` (lines 1–265), `backend/app/perception/detector.py` (lines 1–154), `backend/app/perception/pipeline.py` (lines 1–120), `backend/app/config.py`, and Ultralytics `bytetrack.yaml` to trace how tracks and `"left"` events work, saving excerpts to `data/test_outputs/left_diag/step1_code.txt`.
 - **How:** Inspected `TrackStateEntry`, `EventEngine.process_detections()`, `YoloByteTracker._tracker_cfg`, and `settings.yolo_conf`.
