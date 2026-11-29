@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 71 — Sources 2, step 6: Benchmark 3 concurrent 720p30 file sources and verify detector fairness
+
+- **What**: Ran three simultaneous `1280x720` 30 fps `file` sources (`h264_1280x720_30fps.mkv`) for 60 s with VLM off (`data/test_outputs/sources2/test_step6_concurrent.py`, output `step6_concurrent.txt` and `step6_concurrent.csv`), without changing application code.
+- **How**: Averaged steady-state `t=10..60 s` per-source metrics and inspected detector locking across `main.py:76-82`, `manager.py:114-121`, `pipeline.py:53,141`, and `detector.py:47,133-141,158`.
+- **Why**: All 3 sources stayed `connected` at full capture FPS (`29.87`, `30.07`, `29.87`) and split YOLO inference fairly via `YoloByteTracker._infer_lock` (`avg_det_fps` of `14.58`, `14.51`, `14.55`, total `43.63` FPS, `drop_delta` `667`/`679`/`668`, `cpu=44.5%`, `gpu=66.5%`, `mem=225MiB`) with no source starvation (`min_det_fps` `9.90–9.95` across all three). Note that `self._infer_lock` serializes one frame at a time through `YOLO.predict()`, capping total multi-stream throughput around `~43–44` FPS at `720p` while per-source `BYTETracker` instances stay independent.
+
 ### Entry 70 — Sources 2, step 5: Test real RTSP authentication and mask credentials persisted in SQLite
 
 - **What**: Configured local MediaMTX v1.21.4 with mandatory internal authentication for both publish and read, tested valid vs wrong RTSP credentials end-to-end (`data/test_outputs/sources2/test_step5_auth.py`), and fixed a credential leak found in the SQLite `sources` table (`repositories.py:15,92`) with `backend/tests/test_step5_db_masking.py` (`1 failed` before -> `1 passed` after).
