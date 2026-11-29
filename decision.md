@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 64 — Sources, step 7: Document source support matrix in docs/SOURCES.md
+
+- **What**: Created `docs/SOURCES.md` summarizing accepted source types (`file`, `rtsp`, `webcam`), exact measured performance across all tested file formats, RTSP, HLS (before/after fix), MJPEG-over-HTTP, and 3-source concurrency, plus the list of untested source types.
+- **How**: Recorded exact metrics from `step1_accepts.txt`, `step3_files.txt`, `step4_rtsp.txt`, `step5_http.txt`, and `step6_hls_after.txt`, along with one-sentence explanations for real IP cameras, phone IP-camera apps, screen capture, YouTube URLs, and the out-of-batch webcam note.
+- **Why**: Gives users and developers a single accurate reference showing which video inputs work out of the box, expected FPS/hardware limits at higher resolutions (1080p60 / 4K), and what formats still need external bridges or new capture backends.
+
 ### Entry 63 — Sources, step 6: Pace HTTP/HLS streams by native FPS when target_fps is unset
 
 - **What**: Fixed unthrottled HLS capture bursts in `backend/app/capture/worker.py` (`CaptureWorker._read_native_fps` and `_open_capture`) and added 3 unit tests in `backend/tests/test_sources_http_fps.py`.
