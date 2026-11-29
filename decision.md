@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 73 — Sources 2, step 8: Verify cleanup, full pytest suite, tsc, and Vite build
+
+- **What**: Confirmed zero active test processes (`mediamtx`, `ffmpeg`, `uvicorn`, `vite`, test runners) and zero listeners on ports `8000`, `8554`, `8555`, `8556`, and `5173` (`data/test_outputs/sources2/step8_ports.txt`), then verified full backend and frontend suites.
+- **How**: Ran `pytest` (`47 passed in 32.85s`, saved in `step8_pytest.txt`), `npx tsc --noEmit` (`TSC_EXIT=0`), and `npm run build` (`BUILD_EXIT=0`, saved in `step8_frontend.txt`), plus final `git status` and `git log --oneline -10` (`step8_git.txt`).
+- **Why**: Confirms all 39 pre-existing tests plus 8 new tests pass after the final code edit, the TypeScript/Vite build compiles cleanly, and no background test processes remain.
+
 ### Entry 72 — Sources 2, step 7: Update docs/SOURCES.md with profiled limits, auth, reconnect, and concurrency results
 
 - **What**: Updated `docs/SOURCES.md` with exact measurements from Steps 1–6: Step 2 high-resolution before/after `detection_fps` and `drop_delta` (`1080p30` `18.49 -> 28.10`, `4K30` `8.55 -> 18.26`, `720p30` `30.00`), Step 3 zeroed FPS on reconnect, Step 4 external MJPEG HTTP ~13 FPS diagnosis, Step 5 MediaMTX auth and zero-leak SQLite masking result, and Step 6 three-source 720p30 concurrency table (`14.58 / 14.51 / 14.55`, total `43.63` FPS).
