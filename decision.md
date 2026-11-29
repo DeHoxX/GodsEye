@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 61 — Sources, step 4: Measure RTSP stream, reconnect, URL/auth errors, and 3-source concurrency
+
+- **What**: Tested live RTSP ingestion using local MediaMTX v1.21.4 (`127.0.0.1:8554`, `data/tools/mediamtx`) fed by `ffmpeg -re -stream_loop -1` TCP publishers (`data/test_outputs/sources/test_rtsp.py`, output `step4_rtsp.txt`).
+- **How**: Ran (4) single `cam1` (`1280x720` 30 FPS) for 60 s (`t=10..60 s` average), (4a) 15 s publisher kill and restart reconnect test, (4b) bad path (`rtsp://127.0.0.1:8554/nope`) and credentialed URI masking/log leak check + `/api/health` latency, and (4c) 2 RTSP streams (`1280x720` 30 FPS + `640x360` 24 FPS) plus 1 `file` source (`640x360` 24 FPS) concurrently for 40 s.
+- **Why**: Single RTSP `cam1` ran cleanly (`state=connected`, `avg_cap_fps=31.95`, `avg_det_fps=26.92`, `drop_delta=255`, `cpu_avg=68.4%`, `gpu_avg=45.7%`, `mem_avg=253MiB`). Killing ffmpeg switched `cam1` to `reconnecting` within 1.0 s (`Could not connect to RTSP stream`), and restarting ffmpeg at `t=15.11 s` restored `connected` at `t=19.14 s`. Bad path `/nope` stayed `reconnecting` with `health_ms` between `2.0` and `16.7 ms` (< 2000 ms), credentialed URI returned masked `rtsp://***:***@127.0.0.1:8554/cam1` (`secret_in_api=False`, `backend_run.log` leak=`False`; note default MediaMTX allows anonymous read so the test path accepted the connection). Under 3 concurrent sources, all 3 stayed `connected` at full capture rate (`31.47`, `26.29`, `24.97` FPS) and shared detection fairly (`13.35`, `13.45`, `13.43` FPS).
+
 ### Entry 60 — Sources, step 3: Measure all 8 media files as file sources
 
 - **What**: Ran each of the 8 synthetic media files (`h264_640x360_24fps.mp4`, `h264_1280x720_30fps.mkv`, `mjpeg_640x480_25fps.avi`, `vp9_854x480_30fps.webm`, `h264_1920x1080_30fps.mp4`, `h264_1920x1080_60fps.mp4`, `hevc_1280x720_30fps.mp4`, `h264_3840x2160_30fps.mp4`) one at a time for 40 seconds each through GodsEyE (`loop_file=true`, VLM disabled via `GODSEYE_VLM_PROVIDER=claude` and `GODSEYE_VLM_INTERVAL_SEC=3600`, isolated DB at `data/test_outputs/sources/sources_test.db`), averaging `t=10..40 s` metrics. Output saved in `data/test_outputs/sources/step3_files.txt`.
