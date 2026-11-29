@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 52 — Left diag, step 4: Fix EventEngine grace window and IoU track re-association
+- **What:** Raised `EventEngine` default `disappear_grace_sec` from `1.5` to `3.0` s and added `reassociate_iou_threshold = 0.5` in `backend/app/events/engine.py`, plus added a 5 s real-departure and 3-hit confirmation test in `backend/tests/test_left_repro.py` (`2 passed` in `data/test_outputs/left_diag/step4_after.txt`).
+- **How:** When a newly confirmed (`confirm_hits=3`) track matches an unseen confirmed track of the same `class_name` within `disappear_grace_sec=3.0 s` and `IoU >= 0.5`, `EventEngine` carries forward the track state and removes the old ID without emitting `"left"` or a duplicate `"entered"`.
+- **Why:** Run A's same-ID `"left"`->`"entered"` cycles (`id=12 -> 12` at `26.44->28.50 s`, `56.41->57.47 s`, `70.18->78.25 s`, all `class=bottle`) showed cause (1): YOLO/tracker missed detections for `>= 1.5 s` near `yolo_conf=0.35`, triggering premature `"left"` events and later new-ID re-entries (`12->25`, `76->99->103`). `3.0 s` matches ByteTrack's `track_buffer=45` (`3.0 s` at `15 fps`) while still firing `"left"` when an object is gone `>= 3.0 s` (tested at `5.0 s`) and keeping the 3-hit confirmation rule intact.
+
 ### Entry 51 — Left diag, step 3: Add synthetic 15 FPS pytest reproducing spurious left event
 - **What:** Added `backend/tests/test_left_repro.py` feeding `EventEngine` 3 s of `person` `track_id=1`, `1.6 s` of empty detections, and 3 s of `person` `track_id=2` at the same bbox `(100, 80, 220, 320)`, and saved the failing run to `data/test_outputs/left_diag/step3_repro.txt`.
 - **How:** Ran `.venv/Scripts/python.exe -m pytest -s -v tests/test_left_repro.py`.

@@ -80,12 +80,14 @@ class EventEngine:
         self,
         *,
         confirm_hits: int = 3,
-        disappear_grace_sec: float = 1.5,
+        disappear_grace_sec: float = 3.0,
+        reassociate_iou_threshold: float = 0.5,
         stationary_seconds: float | None = None,
         stationary_iou_threshold: float | None = None,
     ) -> None:
         self.confirm_hits = confirm_hits
         self.disappear_grace_sec = disappear_grace_sec
+        self.reassociate_iou_threshold = reassociate_iou_threshold
         self.stationary_seconds = (
             stationary_seconds if stationary_seconds is not None else settings.stationary_seconds
         )
@@ -152,23 +154,47 @@ class EventEngine:
                     entry.last_seen_ts = now_ts
 
                 if not entry.entered_emitted and entry.consecutive_hits >= self.confirm_hits:
+                    reassoc_id: int | None = None
+                    reassoc_best_iou = 0.0
+                    for other_id, other in history.tracks.items():
+                        if (
+                            other_id == entry.track_id
+                            or other_id in seen_ids
+                            or not other.entered_emitted
+                            or other.class_name != entry.class_name
+                            or (now_ts - other.last_seen_ts) >= self.disappear_grace_sec
+                        ):
+                            continue
+                        overlap = _bbox_iou(other.last_bbox, entry.last_bbox)
+                        if overlap >= self.reassociate_iou_threshold and overlap > reassoc_best_iou:
+                            reassoc_best_iou = overlap
+                            reassoc_id = other_id
+
                     entry.entered_emitted = True
-                    emitted.append(
-                        CandidateEvent(
-                            id=str(uuid.uuid4()),
-                            source_id=packet.source_id,
-                            module_id="core.event_engine",
-                            event_type="entered",
-                            label=f"{entry.class_name} #{entry.track_id} entered scene",
-                            confidence=round(float(entry.last_conf), 4),
-                            track_id=entry.track_id,
-                            object_class=entry.class_name,
-                            metadata={"frame_id": packet.frame_id, "bbox": list(entry.last_bbox)},
-                            timestamp_utc=ts_utc,
-                            timestamp_ms=wall_ms,
-                            frame_bgr=packet.bgr,
+                    if reassoc_id is not None:
+                        prev_entry = history.tracks.pop(reassoc_id)
+                        entry.first_seen_ts = prev_entry.first_seen_ts
+                        if _bbox_iou(prev_entry.stationary_anchor_bbox, entry.last_bbox) >= self.stationary_iou_threshold:
+                            entry.stationary_anchor_bbox = prev_entry.stationary_anchor_bbox
+                            entry.stationary_since_ts = prev_entry.stationary_since_ts
+                            entry.stationary_emitted = prev_entry.stationary_emitted
+                    else:
+                        emitted.append(
+                            CandidateEvent(
+                                id=str(uuid.uuid4()),
+                                source_id=packet.source_id,
+                                module_id="core.event_engine",
+                                event_type="entered",
+                                label=f"{entry.class_name} #{entry.track_id} entered scene",
+                                confidence=round(float(entry.last_conf), 4),
+                                track_id=entry.track_id,
+                                object_class=entry.class_name,
+                                metadata={"frame_id": packet.frame_id, "bbox": list(entry.last_bbox)},
+                                timestamp_utc=ts_utc,
+                                timestamp_ms=wall_ms,
+                                frame_bgr=packet.bgr,
+                            )
                         )
-                    )
 
                 # Stationary object/person check
                 iou = _bbox_iou(entry.stationary_anchor_bbox, det.bbox_xyxy)
