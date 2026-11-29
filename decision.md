@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 57 — Detect trace, step 4: Verify full backend tests and frontend build
+- **What:** Verified all `36/36` backend pytest cases pass (`39.90s`, `data/test_outputs/detect_trace/step4_pytest.txt`), `npx tsc --noEmit` exits `0` (`step4_tsc.txt`), and `npm run build` succeeds (`built in 5.48s`, `step4_build.txt`).
+- **How:** Ran full pytest in `backend` and TypeScript + Vite build in `frontend`.
+- **Why:** Confirmed the optional `GODSEYE_DETECT_TRACE` instrumentation and all existing Milestone A–G tests and frontend build remain green.
+
 ### Entry 56 — Detect trace, step 3: Analyze per-frame detections and replay EventEngine
 - **What:** Ran `data/test_outputs/detect_trace/analyze_detect.py` on `detections_run180.csv` and `events.json`, writing `data/test_outputs/detect_trace/analysis.txt`.
 - **How:** Computed frame/class counts, bottle and person gap statistics, matched `events.json` to gaps, and replayed all recorded frames through `EventEngine()`.
