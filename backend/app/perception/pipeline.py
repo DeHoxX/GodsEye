@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -14,6 +15,7 @@ from app.capture.base import (
     TrackDetection,
 )
 from app.capture.worker import CaptureWorker
+from app.config import settings
 from app.perception.detector import YoloByteTracker
 from app.perception.overlay import encode_raw_jpeg, render_overlay_and_encode
 
@@ -88,99 +90,131 @@ class PerceptionPipeline:
 
     def _run_loop(self) -> None:
         last_capture_seq = 0
-        while not self._stop_event.is_set():
-            item = self.capture_worker.latest_slot.get_latest(
-                last_capture_seq,
-                timeout=0.25,
-                mark_consumed=True,
+        detect_trace_fp = None
+        if os.environ.get("GODSEYE_DETECT_TRACE") == "1":
+            run_tag = os.environ.get(
+                "GODSEYE_DETECT_TRACE_RUN",
+                os.environ.get("GODSEYE_CAPTURE_TRACE_RUN", "run"),
             )
-            if item is None:
-                continue
+            trace_path = settings.test_outputs_dir / "detect_trace" / f"detections_{run_tag}.csv"
+            trace_path.parent.mkdir(parents=True, exist_ok=True)
+            detect_trace_fp = trace_path.open("w", encoding="utf-8", buffering=1)
+            detect_trace_fp.write(
+                "source_id,frame_id,wall_ms,mono_s,class_name,track_id,confidence,x1,y1,x2,y2\n"
+            )
 
-            new_seq, packet = item
-            last_capture_seq = new_seq
+        try:
+            while not self._stop_event.is_set():
+                item = self.capture_worker.latest_slot.get_latest(
+                    last_capture_seq,
+                    timeout=0.25,
+                    mark_consumed=True,
+                )
+                if item is None:
+                    continue
 
-            skip = max(1, self.config.frame_skip)
-            should_detect = (self._processed_count % skip) == 0
-            self._processed_count += 1
+                new_seq, packet = item
+                last_capture_seq = new_seq
 
-            if should_detect:
-                try:
-                    detections = self.detector.track_frame(packet.bgr, self._tracker)
-                    self._last_detections = detections
-                except Exception as exc:  # pragma: no cover - defensive runtime guard
-                    logger.exception("Detection failed for source %s: %s", self.config.id, exc)
+                skip = max(1, self.config.frame_skip)
+                should_detect = (self._processed_count % skip) == 0
+                self._processed_count += 1
+
+                if should_detect:
+                    try:
+                        detections = self.detector.track_frame(packet.bgr, self._tracker)
+                        self._last_detections = detections
+                    except Exception as exc:  # pragma: no cover - defensive runtime guard
+                        logger.exception("Detection failed for source %s: %s", self.config.id, exc)
+                        detections = self._last_detections
+
+                    if detect_trace_fp is not None:
+                        if detections:
+                            for det in detections:
+                                x1, y1, x2, y2 = det.bbox_xyxy
+                                detect_trace_fp.write(
+                                    f"{self.config.id},{packet.frame_id},{packet.wall_time_ms},"
+                                    f"{packet.timestamp_mono:.6f},{det.class_name},{det.track_id},"
+                                    f"{det.confidence:.4f},{x1},{y1},{x2},{y2}\n"
+                                )
+                        else:
+                            detect_trace_fp.write(
+                                f"{self.config.id},{packet.frame_id},{packet.wall_time_ms},"
+                                f"{packet.timestamp_mono:.6f},,,,,,,\n"
+                            )
+
+                    now_mono = time.monotonic()
+                    if self._last_detect_ts is not None:
+                        dt = now_mono - self._last_detect_ts
+                        if dt > 0.0:
+                            inst = 1.0 / dt
+                            self.detection_fps = (
+                                inst
+                                if self.detection_fps == 0.0
+                                else (0.85 * self.detection_fps + 0.15 * inst)
+                            )
+                    self._last_detect_ts = now_mono
+                else:
                     detections = self._last_detections
 
-                now_mono = time.monotonic()
-                if self._last_detect_ts is not None:
-                    dt = now_mono - self._last_detect_ts
-                    if dt > 0.0:
-                        inst = 1.0 / dt
-                        self.detection_fps = (
-                            inst
-                            if self.detection_fps == 0.0
-                            else (0.85 * self.detection_fps + 0.15 * inst)
+                self.active_tracks = len(detections)
+                total_dropped = (
+                    self.capture_worker.latest_slot.dropped_count
+                    + self.annotated_slot.dropped_count
+                )
+
+                roi_polygons = (
+                    self.module_registry.get_active_zones(self.config.id)
+                    if self.module_registry is not None
+                    else None
+                )
+
+                jpeg_bytes, out_w, out_h = render_overlay_and_encode(
+                    packet.bgr,
+                    detections,
+                    frame_id=packet.frame_id,
+                    capture_fps=self.capture_worker.capture_fps,
+                    detection_fps=self.detection_fps,
+                    dropped_frames=total_dropped,
+                    roi_polygons=roi_polygons,
+                )
+                raw_jpeg_bytes = encode_raw_jpeg(packet.bgr)
+
+                if should_detect and self.event_bus is not None:
+                    all_candidates = []
+                    if self.event_engine is not None:
+                        try:
+                            all_candidates.extend(self.event_engine.process_detections(packet, detections))
+                        except Exception as exc:  # pragma: no cover - defensive runtime guard
+                            logger.exception("EventEngine error for source %s: %s", self.config.id, exc)
+                    if self.module_registry is not None:
+                        try:
+                            all_candidates.extend(self.module_registry.evaluate_frame(packet, detections))
+                        except Exception as exc:  # pragma: no cover - defensive runtime guard
+                            logger.exception("ModuleRegistry error for source %s: %s", self.config.id, exc)
+
+                    for cand in all_candidates:
+                        self.event_bus.publish_threadsafe(
+                            "candidate_event",
+                            {"candidate": cand, "jpeg_bytes": jpeg_bytes},
                         )
-                self._last_detect_ts = now_mono
-            else:
-                detections = self._last_detections
 
-            self.active_tracks = len(detections)
-            total_dropped = (
-                self.capture_worker.latest_slot.dropped_count
-                + self.annotated_slot.dropped_count
-            )
-
-            roi_polygons = (
-                self.module_registry.get_active_zones(self.config.id)
-                if self.module_registry is not None
-                else None
-            )
-
-            jpeg_bytes, out_w, out_h = render_overlay_and_encode(
-                packet.bgr,
-                detections,
-                frame_id=packet.frame_id,
-                capture_fps=self.capture_worker.capture_fps,
-                detection_fps=self.detection_fps,
-                dropped_frames=total_dropped,
-                roi_polygons=roi_polygons,
-            )
-            raw_jpeg_bytes = encode_raw_jpeg(packet.bgr)
-
-            if should_detect and self.event_bus is not None:
-                all_candidates = []
-                if self.event_engine is not None:
-                    try:
-                        all_candidates.extend(self.event_engine.process_detections(packet, detections))
-                    except Exception as exc:  # pragma: no cover - defensive runtime guard
-                        logger.exception("EventEngine error for source %s: %s", self.config.id, exc)
-                if self.module_registry is not None:
-                    try:
-                        all_candidates.extend(self.module_registry.evaluate_frame(packet, detections))
-                    except Exception as exc:  # pragma: no cover - defensive runtime guard
-                        logger.exception("ModuleRegistry error for source %s: %s", self.config.id, exc)
-
-                for cand in all_candidates:
-                    self.event_bus.publish_threadsafe(
-                        "candidate_event",
-                        {"candidate": cand, "jpeg_bytes": jpeg_bytes},
-                    )
-
-            annotated = AnnotatedFramePacket(
-                source_id=self.config.id,
-                frame_id=packet.frame_id,
-                captured_wall_time_ms=packet.wall_time_ms,
-                processed_wall_time_ms=int(time.time() * 1000),
-                jpeg_bytes=jpeg_bytes,
-                width=out_w,
-                height=out_h,
-                capture_fps=self.capture_worker.capture_fps,
-                detection_fps=self.detection_fps,
-                capture_dropped_frames=total_dropped,
-                inference_ran=should_detect,
-                detections=detections,
-                raw_jpeg_bytes=raw_jpeg_bytes,
-            )
-            self.annotated_slot.put(annotated)
+                annotated = AnnotatedFramePacket(
+                    source_id=self.config.id,
+                    frame_id=packet.frame_id,
+                    captured_wall_time_ms=packet.wall_time_ms,
+                    processed_wall_time_ms=int(time.time() * 1000),
+                    jpeg_bytes=jpeg_bytes,
+                    width=out_w,
+                    height=out_h,
+                    capture_fps=self.capture_worker.capture_fps,
+                    detection_fps=self.detection_fps,
+                    capture_dropped_frames=total_dropped,
+                    inference_ran=should_detect,
+                    detections=detections,
+                    raw_jpeg_bytes=raw_jpeg_bytes,
+                )
+                self.annotated_slot.put(annotated)
+        finally:
+            if detect_trace_fp is not None:
+                detect_trace_fp.close()

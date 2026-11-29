@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 54 — Detect trace, step 1: Add optional GODSEYE_DETECT_TRACE per-frame CSV log
+- **What:** Added buffered per-frame detection CSV logging (`GODSEYE_DETECT_TRACE=1`, off by default) in `backend/app/perception/pipeline.py` and added two unit tests in `backend/tests/test_detect_trace.py`.
+- **How:** At `PerceptionPipeline._run_loop()` (`track_frame` call), when `GODSEYE_DETECT_TRACE=1`, writes `data/test_outputs/detect_trace/detections_<run>.csv` with `buffering=1`, logging one row per detection and one empty-class row for zero-detection processed frames (`source_id,frame_id,wall_ms,mono_s,class_name,track_id,confidence,x1,y1,x2,y2`).
+- **Why:** To measure exact per-frame detection gaps and confidence distributions in production without altering `EventEngine` or YOLO/ByteTrack parameters.
+
 ### Entry 53 — Left diag, step 5: Verify full backend tests and frontend build
 - **What:** Verified all `34/34` backend pytest cases pass (`40.03s`, `data/test_outputs/left_diag/step5_pytest.txt`), `npx tsc --noEmit` exits `0` (`step5_tsc.txt`), and `npm run build` succeeds (`built in 9.43s`, `step5_build.txt`).
 - **How:** Ran full pytest in `backend` and TypeScript + Vite build in `frontend` after the Step 4 `EventEngine` fix.
