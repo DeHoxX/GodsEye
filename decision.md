@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 99 — Polish 4, step 2: Prove real RTSP password enforcement against authenticated MediaMTX
+- **What:** Verified against authenticated MediaMTX (`cam` / `TestPass123`, FFmpeg publisher from `data/sample_videos/test.mp4`) that wrong password `(a)` never reaches `connected` over `25 s`, while correct credentials reach `state=connected` cleanly (`data/test_outputs/polish4/step2_auth_proof.txt`, `STEP2_RUN_EXIT=0`).
+- **How:**
+  - Wrong password (`WrongPass999`): `wrong_password_states_25s` stayed `['connecting', 'reconnecting', ...]` (`state=reconnecting`, `reconnect_attempts=4`, `last_error='Could not connect to RTSP stream'`, `capture_fps=0.0`, `uri=rtsp://***:***@127.0.0.1:54733/x`).
+  - Correct password (`TestPass123`): reached `state=connected`, `reconnect_attempts=0`, `last_error=None`, `capture_fps=12.34`, `width=768`, `height=432`, `uri=rtsp://***:***@127.0.0.1:54733/x`.
+- **Why:** Confirm that MediaMTX authentication genuinely rejects wrong passwords and allows only valid credentials into `connected` state.
+
 ### Entry 98 — Polish 4, step 1: Audit failed RTSP connections for leaks and add regression pytest
 - **What:** Tested three failed RTSP connection modes against authenticated MediaMTX (`cam`/`TestPass123`) + FFmpeg for `25 s` each—`(a)` wrong password (`WrongPass999`), `(b)` wrong path (`/nopath`), and `(c)` unused port—audited all `7` public/runtime surfaces for leaks (`step1_results.txt`), documented the wrong-password UX, and added `backend/tests/test_polish4_step1_failed_leaks.py`.
 - **How:**
