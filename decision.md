@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 89 — Polish 2, step 2: Measure real webcam FPS over 60s and verify live canvas output
+- **What:** Executed a 75 s real-webcam telemetry and UI capture run (`15 s` warmup + `60 s` sampling every `5 s`, `12` samples) against a throwaway SQLite DB on free port `59112` (`data/test_outputs/polish2/step2_webcam_run.py`), producing `step2_webcam.csv`, `step2_webcam_live.png`, and `step2_summary.txt`.
+- **How:**
+  - All `12` samples remained in `connected` state (`active_tracks=1`, `dropped_frames=28`). From `step2_webcam.csv`: average `capture_fps=9.37` (min `7.43`, max `10.24`) and average `detection_fps=9.40` (min `7.51`, max `10.33`).
+  - Captured Live Monitor via Playwright at `t=30 s` (`step2_webcam_live.png`): `<canvas>` measured `640x480` with `307200 / 307200` non-zero pixels (`meanBrightness=153.83`), showing `#1 person 0.86` detection, live event timeline entries, and Gemini scene narration. Stopped and deleted the test source (`delete_status=204`) and shut down the throwaway server cleanly.
+- **Why:** Confirm end-to-end live webcam capture, YOLO+ByteTrack detection, WebSocket binary canvas rendering, and Gemini narration work together stably after source persistence and UI changes.
+
 ### Entry 88 — Polish 2, step 1: Reload persisted sources on startup (stopped) and ensure complete DB deletion
 - **What:** Added `SourceManager.restore_source` in `backend/app/capture/manager.py`, wired `backend/app/main.py` lifespan to restore persisted sources from SQLite via `await repo.list_sources()` in `"stopped"` state without auto-starting workers, added explicit `events`, `descriptions`, and `source_modules` cleanup in `GodsEyeRepository.delete_source` (`backend/app/db/repositories.py`), and added 5 integration tests in `backend/tests/test_polish2_step1.py`.
 - **How:**
