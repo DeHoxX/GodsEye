@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 87 — Polish, step 7: Final verification and clean port/repo state
+- **What:** Verified zero background processes or open listeners on ports `3000, 5173, 8000, 8554, 8888`, ran full backend `pytest`, TypeScript check (`tsc --noEmit`), and Vite production build (`npm run build`), and confirmed clean `git status` and `origin/main` push state.
+- **How:** Stopped all test servers, confirmed `0 listeners` across `3000, 5173, 8000, 8554, 8888` (`step7_ports.txt`), ran full `pytest -q` including `test_ui_polish_playwright.py` and `test_step6_polish.py` (`53 passed in 73.96s`, `PYTEST_EXIT=0`), `npx tsc --noEmit` (`TSC_EXIT=0`), and `npm run build` (`BUILD_EXIT=0`). Checked `git status` and `git diff --cached --stat` to ensure `backend/.env`, keys, `data/`, and `reference/` remain untracked/unstaged before pushing.
+- **Why:** Close out the "Polish" batch cleanly with all tests green, no lingering daemon listeners, and synchronized `origin/main`.
+
 ### Entry 86 — Polish, step 6: Add worker FPS cap, EventEngine gap tests, and update requirements
 - **What:** Added `backend/tests/test_step6_polish.py` (fake-clock `CaptureWorker` 1 s sliding window cap test + 4 `EventEngine` gap cases) and added missing direct imports (`python-dotenv`, `torch`, `playwright`) to `backend/requirements.txt`. Left `backend/app/events/engine.py` unchanged ("no behaviour change").
 - **How:**
