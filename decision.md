@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 106 — Tracks 1, step 4: Analyze track class flips (analysis only)
+- **What & Why:** Evaluated whether class changes on a single `track_id` (found in Step 1c: `2` of `14` tracks, `track_id=42` `chair`/`person`/`dog` and `track_id=51` `cat`/`person`) cause an event-integrity bug.
+- **Finding & Proposed Fix (not implemented):** Yes — `engine.py:203-209` mutates `entry.class_name` in place after `entered_emitted` is already `True`, causing `curr_persons` (`engine.py:342-344`) to increment (`2->3` on track `#42` at `213.39 s`) and emit `count_changed` without any `person #42 entered` event. Smallest fix (3 sentences, unimplemented): require `confirm_hits` consecutive frames of a new class before switching `entry.class_name`, emit `"left"` for `old_class` and reset `entered_emitted`/stationary state when a confirmed class flips so `"entered"` emits for `new_class`, keeping count changes 1-to-1 with entered/left events.
+
 ### Entry 105 — Tracks 1, step 3: Compare CSV replay and test.mp4 after containment rule
 - **What & Why:** Verified that the Step 2 containment rule removes the false `person #4` duplicate pair in `detections_run180.csv` without suppressing any real person in `detections_run180.csv` or `data/sample_videos/test.mp4`.
 - **How:**
