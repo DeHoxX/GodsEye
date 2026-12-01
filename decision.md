@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 91 — Polish 2, step 4: Classify layout diffs, align real geometry with Arch-Nemesis, and re-capture side-by-side images
+- **What:** Root-caused the `NOT FOUND` sidebar selector on 4/5 pairs (`step4_sidebar_reason.txt`), classified all 22 `GT2:` rows from `polish/step2_layout_after.txt` (`step4_classification.txt`), fixed all `REAL` layout mismatches across `Sidebar.tsx`, `LiveMonitorPage.tsx`, `SourcesPage.tsx`, `EventsSearchPage.tsx`, and `SettingsPage.tsx`, re-ran `compare_layout_v2.py` across all 5 pairs (`step4_layout_after.txt`), and visually inspected the 5 fresh side-by-side PNGs (`step4_visual_notes.txt`).
+- **How:**
+  - Explained why `#app-sidebar` returned `NOT FOUND` on 4/5 pairs: `#app-sidebar` is conditionally rendered only when `!isCollapsed` and defaults to collapsed (`true`) on initial route load on both Arch-Nemesis and GodsEyE (`step4_sidebar_reason.txt`). Updated `compare_layout_v2.py` to click the sidebar toggle after taking each collapsed screenshot so `#app-sidebar` is measured on all 5 pairs -> `(0, 0, 0, 0)` diff (`256x900`) on every pair.
+  - Fixed all `REAL` layout diffs: matched `Sidebar.tsx` header divider (`mb-2 pb-3 border-b`), `space-y-1.5`, and sticky `h-screen` `<aside>`; matched `LiveMonitorPage.tsx` empty hero `leading-[1.12]`, `max-w-2xl` 1-line subtitle, and `mt-8`/`my-7` spacing (eliminating `dy=19.6px` and `dh=4.8px` on `home_empty` & `home_sidebar_open`, and bringing `home_sidebar_open.card_grid` to `(0, 0, 0, 0)`); added `min-h-screen p-6 sm:p-10` on `SourcesPage.tsx` and `SettingsPage.tsx`; and matched `EventsSearchPage.tsx` to Arch History's outer `py-12 md:py-16` + inner `max-w-3xl` container (`(0, 0, 0)` x/y/w diff) and `text-2xl md:text-3xl` (`30px`, `h=36px`, `(0, 0, 0, 0)` diff).
+  - Verified `0` remaining `REAL` diffs > `2 px` in `step4_layout_after.txt` (all `17` remaining `GT2:` rows are strict `CONTENT` or `STATE` differences). Full checks: `59 passed in 70.36s`, `tsc --noEmit` & `vite build` exit `0`.
+- **Why:** Ensure container widths, header sizes, sidebar alignment, and viewport rhythm match Arch-Nemesis pixel-for-pixel wherever content and page state align.
+
 ### Entry 90 — Polish 2, step 3: Verify RTSP credential masking with active running source
 - **What:** Verified credential redaction with an active credentialed RTSP source (`rtsp://cam:***@127.0.0.1:8554/nopath`) running 20 s against a throwaway DB, added regression test `backend/tests/test_polish2_step3_rtsp.py`, and recorded `step3_password_table.txt`.
 - **How:**

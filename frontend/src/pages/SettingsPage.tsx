@@ -61,7 +61,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
   if (!settings) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4 p-6 md:p-10">
+      <div className="mx-auto min-h-screen max-w-4xl space-y-4 p-6 sm:p-10">
         <div className="font-mono text-xs text-[var(--text-secondary)]">Loading runtime settings...</div>
         <div className="h-40 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]" />
       </div>
@@ -69,7 +69,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
+    <div className="mx-auto min-h-screen max-w-4xl space-y-6 p-6 sm:p-10">
       <div className="flex items-center justify-between gap-3">
         <a
           href="/"

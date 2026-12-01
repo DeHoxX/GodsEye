@@ -278,17 +278,17 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   // Empty Studio Hero matching Arch-Nemesis `/` (`arch_01_home_desktop.png`)
   if (!selectedSource) {
     return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-12">
+      <div className="my-auto flex min-h-screen w-full flex-col items-center justify-center px-6 py-8">
         <SectionEyebrow>LIVE VISION STUDIO</SectionEyebrow>
 
-        <h1 className="mt-4 text-center text-4xl font-semibold tracking-tight leading-[1.08] sm:text-5xl md:text-6xl">
+        <h1 className="mt-4 text-center text-4xl font-semibold tracking-tight leading-[1.12] sm:text-5xl md:text-6xl">
           <span className="block text-[var(--text-primary)]">What are we</span>
           <span className="block bg-gradient-to-r from-[#ECFDF5] via-[#86EFAC] to-[#10B981] bg-clip-text text-transparent">
             watching today?
           </span>
         </h1>
 
-        <p className="mt-3 max-w-lg text-center text-sm text-[var(--text-secondary)]/85 sm:text-base">
+        <p className="mt-3 max-w-2xl text-center text-sm leading-relaxed text-[var(--text-secondary)]/85 md:text-base">
           Watch your camera live, spot people and objects in real time, and search what happened.
         </p>
 
@@ -299,7 +299,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         )}
 
         {/* Primary Webcam Launcher Card matching Arch-Nemesis composer geometry */}
-        <div className="mt-7 w-full max-w-2xl rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 shadow-[var(--shadow-card)]">
+        <div className="mt-8 w-full max-w-2xl rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3 rounded-lg bg-[var(--bg-canvas)]/75 px-3.5 py-2.5">
             <Eye className="size-4 shrink-0 text-[var(--accent-primary)]" />
             <span className="text-sm text-[var(--text-secondary)]/85">
@@ -326,7 +326,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {/* Hairline Divider */}
-        <div className="mt-6 flex w-full max-w-2xl items-center gap-3">
+        <div className="my-7 flex w-full max-w-2xl items-center gap-3">
           <div className="h-px flex-1 bg-[var(--border-subtle)]" />
           <span className="font-mono text-[10px] tracking-widest text-[var(--text-secondary)]/70 uppercase">
             QUICK NAVIGATION
@@ -335,7 +335,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {/* 3 Starter Shortcut Pills matching Arch-Nemesis */}
-        <div className="mt-3.5 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-3">
           {[
             { label: "Add camera or video", route: "/sources" as NavRoute, icon: Camera },
             { label: "Search & ask AI", route: "/events" as NavRoute, icon: Search },
@@ -356,7 +356,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
           ))}
         </div>
 
-        <p className="mt-6 font-mono text-[11px] tracking-widest text-[var(--text-secondary)]/65 uppercase">
+        <p className="mt-8 font-mono text-[11px] tracking-widest text-[var(--text-secondary)]/65 uppercase">
           CAPTURE → DETECT → NARRATE
         </p>
       </div>

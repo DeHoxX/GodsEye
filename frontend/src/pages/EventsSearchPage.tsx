@@ -203,44 +203,45 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
   const providerUnhealthy = health?.vlm_status === "unhealthy";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
-      <div className="flex items-center justify-between gap-3">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate?.("/");
-          }}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to Live Monitor
-        </a>
-        <div className="flex items-center gap-3">
+    <div className="relative min-h-screen w-full px-4 py-12 md:py-16">
+      <div className="relative mx-auto flex w-full max-w-3xl flex-col space-y-6">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)]/40 pb-4">
           <a
-            href="/sources"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
-              onNavigate?.("/sources");
+              onNavigate?.("/");
             }}
-            className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
           >
-            Sources
+            <ArrowLeft className="size-3.5" />
+            Back to Live Monitor
           </a>
-          <span className="font-mono text-xs text-[var(--text-secondary)]">
-            {events.length} events · {descriptions.length} notes
-          </span>
+          <div className="flex items-center gap-3">
+            <a
+              href="/sources"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate?.("/sources");
+              }}
+              className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+            >
+              Sources
+            </a>
+            <span className="font-mono text-xs text-[var(--text-secondary)]">
+              {events.length} events · {descriptions.length} notes
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div className="border-b border-[var(--border-subtle)] pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-          Events &amp; Search
-        </h1>
-        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-          Ask questions across recorded footage with verified citations, or filter object detections directly.
-        </p>
-      </div>
+        <div className="space-y-1">
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+            Events &amp; Search
+          </h1>
+          <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+            Ask questions across recorded footage with verified citations, or filter object detections directly.
+          </p>
+        </div>
 
       {/* Ask the Video Chat Panel */}
       <Card className="p-5 space-y-4">
@@ -662,6 +663,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

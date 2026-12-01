@@ -188,7 +188,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           : "C:\\Videos\\camera-clip.mp4";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
+    <div className="mx-auto min-h-screen max-w-4xl space-y-6 p-6 sm:p-10">
       <div className="flex items-center justify-between gap-3">
         <a
           href="/"

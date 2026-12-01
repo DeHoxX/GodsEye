@@ -85,11 +85,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const renderContent = (isMobile: boolean) => (
     <div className="flex h-full flex-col bg-[var(--bg-panel)] p-3 text-[var(--text-primary)]">
       {/* Top Row: BrandMark + Collapse toggle (Arch-Nemesis Sidebar header) */}
-      <div className="mb-3 flex h-8 items-center justify-between">
+      <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)]/40 pb-3">
         <button
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
-          className="cursor-pointer text-left"
+          className="cursor-pointer text-left flex items-center"
         >
           <BrandMark />
         </button>
@@ -105,7 +105,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Primary Action + Secondary 2-Col Grid matching Arch-Nemesis */}
-      <nav aria-label="Main navigation" className="space-y-2">
+      <nav aria-label="Main navigation" className="space-y-1.5">
         <button
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
@@ -246,9 +246,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id="app-sidebar"
           aria-label="Navigation and sources"
           style={{ width }}
-          className="relative hidden shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] md:block"
+          className="sticky top-0 hidden h-screen shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] md:block"
         >
-          <div className="sticky top-0 h-screen bg-[var(--bg-panel)]">{renderContent(false)}</div>
+          <div className="h-full bg-[var(--bg-panel)]">{renderContent(false)}</div>
           <div
             onMouseDown={handleDragStart}
             title="Drag to resize sidebar"
