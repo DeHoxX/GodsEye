@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 97 — Polish 3, step 4: Final verification and clean port/repo state
+- **What:** Verified all test ports (`3000, 5173, 8000, 8554, 8888`) have zero open listeners (`data/test_outputs/polish3/step4_ports.txt`), ran the full backend and frontend verification suite (`data/test_outputs/polish3/step4_verify_checks.txt`), and verified clean git state (`data/test_outputs/polish3/step4_git.txt`).
+- **How:**
+  - Port check (`step4_ports.txt`): `PORT CHECK RAN`, `0 listeners`, `LISTENER_COUNT=0`, `PORT_CHECK_EXIT=0`.
+  - Full checks (`step4_verify_checks.txt`): `62 passed in 55.89s` (`PYTEST_EXIT=0`), `npx tsc --noEmit` (`TSC_EXIT=0`), `npm run build` (`BUILD_EXIT=0`).
+- **Why:** Confirm zero lingering processes or port conflicts and a green test/type/build baseline after completing Steps 1–3.
+
 ### Entry 96 — Polish 3, step 3: Benchmark webcam index 0 across configs A/B/C and explain FPS-exposure behavior
 - **What:** Benchmarked real webcam index `0` for `3 x 90 s` (`18` samples every `5 s` per config) comparing Config A (default `CaptureWorker`), Config B (`640x480`, `30` FPS, `MJPG`), and Config C (`Config B + CAP_PROP_AUTO_EXPOSURE=0.75`), measuring `capture_fps`, `detection_fps`, mean frame brightness (`0-255`), and OpenCV `CAP_PROP_*` properties (`step3_webcam_summary.txt`, `step3_bench_abc.log`).
 - **How:**
