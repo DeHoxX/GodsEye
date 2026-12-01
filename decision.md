@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 107 — Tracks 1, step 5: Final verification and clean port/repo state
+- **What & Why:** Closed out Tracks 1 after Steps 1–4 with final process/port cleanup, full backend and frontend checks, and git state verification.
+- **Verification:**
+  - Stopped any lingering repo processes (`mediamtx`, `ffmpeg`, `uvicorn`) and checked ports `3000, 5173, 8000, 8554, 8888` (`step5_ports.txt`): `PORT CHECK RAN`, `0 listeners`, `LISTENER_COUNT=0`, `PORT_CHECK_EXIT=0`.
+  - Final backend suite: `pytest -q` -> `72 passed in 63.55s (0:01:03)` (`STEP5_PYTEST_EXIT=0`, `step5_pytest.txt`).
+  - Final frontend checks: `npx tsc --noEmit` (`EMPTY`, `STEP5_TSC_EXIT=0`, `step5_tsc.txt`), `npm run build` (`✓ built in 3.34s`, `step5_build.txt`, `STEP5_BUILD_EXIT=0`).
+  - `backend/.env`, `data/godseye.db`, `data/`, and `reference/` remain untouched and unstaged; all Tracks 1 artifacts stored under `data/test_outputs/tracks1/`.
+
 ### Entry 106 — Tracks 1, step 4: Analyze track class flips (analysis only)
 - **What & Why:** Evaluated whether class changes on a single `track_id` (found in Step 1c: `2` of `14` tracks, `track_id=42` `chair`/`person`/`dog` and `track_id=51` `cat`/`person`) cause an event-integrity bug.
 - **Finding & Proposed Fix (not implemented):** Yes — `engine.py:203-209` mutates `entry.class_name` in place after `entered_emitted` is already `True`, causing `curr_persons` (`engine.py:342-344`) to increment (`2->3` on track `#42` at `213.39 s`) and emit `count_changed` without any `person #42 entered` event. Smallest fix (3 sentences, unimplemented): require `confirm_hits` consecutive frames of a new class before switching `entry.class_name`, emit `"left"` for `old_class` and reset `entered_emitted`/stationary state when a confirmed class flips so `"entered"` emits for `new_class`, keeping count changes 1-to-1 with entered/left events.
