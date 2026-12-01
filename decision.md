@@ -59,6 +59,19 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 101 — Polish 4, step 4: Expose raw webcam driver properties in GET /api/sources and Sources card
+- **Context:** Real webcam runs (`index 0`) show ~10 FPS capture (`last_read_ms` ~95 ms), and prior sessions lacked visibility into raw OpenCV driver properties (FPS, FOURCC pixel format, exposure, auto-exposure).
+- **Changes made:**
+  - `backend/app/capture/base.py`: Added optional `driver_fps: Optional[float]`, `driver_fourcc: Optional[str]`, `driver_exposure: Optional[float]`, `driver_auto_exposure: Optional[float]` to `SourcePublic`.
+  - `backend/app/capture/worker.py`: Added `_decode_fourcc`, `_safe_prop_float`, and `_refresh_driver_props` reading `CAP_PROP_FPS`, `CAP_PROP_FOURCC`, `CAP_PROP_EXPOSURE`, and `CAP_PROP_AUTO_EXPOSURE` once on webcam open and every `>= 30.0` s when `kind == "webcam"` (cleared to `None` when not connected; never called in the hot loop and never mutating driver settings).
+  - `backend/app/capture/manager.py`: Exposed `driver_*` fields in `_to_public` only when `cap is not None and is_connected and cfg.kind == "webcam"`, `None` otherwise.
+  - `frontend/src/types/api.ts` & `frontend/src/pages/SourcesPage.tsx`: Added optional `driver_*` fields to `SourceItem` and rendered a compact monospace row (`Driver FPS:`, `FOURCC:`, `Exp:`, `AutoExp:`) on connected `webcam` cards.
+  - `backend/tests/test_polish4_step4_webcam_driver_props.py`: Added fake-`VideoCapture` unit tests verifying 8 total `cap.get` calls across open + 31s refresh, zero `cap.set` calls on those properties, and `null` values for non-webcam sources.
+- **Verification:**
+  - Fake `VideoCapture` tests: `2 passed in 11.64s` (`step4_unit_and_build.txt`).
+  - Live `20 s` webcam index `0` run (`step4_webcam_20s.py`, `step4_webcam_20s.txt`, `step4_sources_card.png`): `state=connected`, `capture_fps=10.21`, `detection_fps=9.92`, `640x480`, `driver_fps=-1.0`, `driver_fourcc="YUY2"`, `driver_exposure=-6.0`, `driver_auto_exposure=-1.0`; `SourcesPage` card rendered `Driver FPS: -1 FOURCC: YUY2 Exp: -6 AutoExp: -1`.
+  - Full backend + frontend checks: `pytest -q` -> `65 passed in 57.05s` (`STEP4_PYTEST_EXIT=0`), `npx tsc --noEmit` (`STEP4_TSC_EXIT=0`), `npm run build` (`STEP4_BUILD_EXIT=0`).
+
 ### Entry 100 — Polish 4, step 3: Inspect available run180 thumbnails and report missing 198-214s frames
 - **What:** Searched `data/test_outputs/detect_trace/` and `data/thumbnails/` for original video or frames covering `198-214 s` and `27.6-35.2 s` of `detections_run180.csv`, rendered CSV person boxes (`1, 4`) onto the `6` surviving thumbnails in `data/thumbnails/` (`data/test_outputs/polish4/step3_images/`), visually inspected all `6` images, and documented the `NOT DONE` gap for `200-214 s` (`step3_analysis.txt`, no code change).
 - **How:**

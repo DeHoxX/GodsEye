@@ -50,6 +50,10 @@ class CaptureWorker:
         self._read_ms_window: deque[float] = deque(maxlen=100)
         self._last_slow_read_warn_ts: float = 0.0
         self._frame_counter: int = 0
+        self.driver_fps: float | None = None
+        self.driver_fourcc: str | None = None
+        self.driver_exposure: float | None = None
+        self.driver_auto_exposure: float | None = None
 
     @property
     def read_ms_p95(self) -> float | None:
@@ -90,12 +94,52 @@ class CaptureWorker:
             self.last_error = error
             if state != "connected":
                 self.capture_fps = 0.0
+                self.driver_fps = None
+                self.driver_fourcc = None
+                self.driver_exposure = None
+                self.driver_auto_exposure = None
 
     def _resolve_file_path(self, uri: str) -> Path:
         candidate = Path(uri)
         if candidate.is_absolute():
             return candidate
         return (settings.project_root / candidate).resolve()
+
+    @staticmethod
+    def _decode_fourcc(raw_value: float) -> str | None:
+        if math.isnan(raw_value) or raw_value <= 0:
+            return None
+        iv = int(raw_value)
+        chars = "".join(chr((iv >> (8 * i)) & 0xFF) for i in range(4))
+        if all(32 <= ord(c) < 127 for c in chars):
+            return chars
+        return str(iv)
+
+    @staticmethod
+    def _safe_prop_float(cap: cv2.VideoCapture, prop_id: int) -> float | None:
+        try:
+            val = float(cap.get(prop_id))
+        except Exception:
+            return None
+        if math.isnan(val) or math.isinf(val):
+            return None
+        return val
+
+    def _refresh_driver_props(self, cap: cv2.VideoCapture) -> None:
+        """Read raw webcam driver CAP_PROP_* values without mutating camera settings."""
+        if self.config.kind != "webcam":
+            return
+        fps_val = self._safe_prop_float(cap, cv2.CAP_PROP_FPS)
+        fourcc_raw = self._safe_prop_float(cap, cv2.CAP_PROP_FOURCC)
+        exp_val = self._safe_prop_float(cap, cv2.CAP_PROP_EXPOSURE)
+        ae_val = self._safe_prop_float(cap, cv2.CAP_PROP_AUTO_EXPOSURE)
+        with self._state_lock:
+            self.driver_fps = fps_val
+            self.driver_fourcc = (
+                self._decode_fourcc(fourcc_raw) if fourcc_raw is not None else None
+            )
+            self.driver_exposure = exp_val
+            self.driver_auto_exposure = ae_val
 
     @staticmethod
     def _read_native_fps(cap: cv2.VideoCapture) -> float | None:
@@ -188,6 +232,9 @@ class CaptureWorker:
 
             backoff_idx = 0
             self._set_state("connected", None)
+            last_driver_refresh = time.monotonic()
+            if self.config.kind == "webcam":
+                self._refresh_driver_props(cap)
             logger.info(
                 "Source %s connected (%s)",
                 self.config.id,
@@ -294,6 +341,9 @@ class CaptureWorker:
                                 else (0.85 * self.capture_fps + 0.15 * inst_fps)
                             )
                     last_emit_ts = now_mono
+                    if self.config.kind == "webcam" and (now_mono - last_driver_refresh) >= 30.0:
+                        self._refresh_driver_props(cap)
+                        last_driver_refresh = now_mono
 
                     packet = FramePacket(
                         source_id=self.config.id,

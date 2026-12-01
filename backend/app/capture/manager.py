@@ -108,6 +108,10 @@ class SourceManager:
             last_error=cap.last_error if cap is not None else None,
             last_read_ms=cap.last_read_ms if cap is not None else None,
             read_ms_p95=cap.read_ms_p95 if cap is not None else None,
+            driver_fps=cap.driver_fps if (cap is not None and is_connected and cfg.kind == "webcam") else None,
+            driver_fourcc=cap.driver_fourcc if (cap is not None and is_connected and cfg.kind == "webcam") else None,
+            driver_exposure=cap.driver_exposure if (cap is not None and is_connected and cfg.kind == "webcam") else None,
+            driver_auto_exposure=cap.driver_auto_exposure if (cap is not None and is_connected and cfg.kind == "webcam") else None,
         )
 
     def _start_workers_locked(self, entry: _ManagedSource) -> None:

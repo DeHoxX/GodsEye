@@ -53,6 +53,10 @@ export interface SourceItem {
   dropped_frames: number;
   reconnect_attempts: number;
   last_error: string | null;
+  driver_fps?: number | null;
+  driver_fourcc?: string | null;
+  driver_exposure?: number | null;
+  driver_auto_exposure?: number | null;
 }
 
 export interface SourceCreatePayload {

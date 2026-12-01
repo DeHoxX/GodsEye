@@ -201,6 +201,10 @@ class SourcePublic(BaseModel):
     last_error: str | None = None
     last_read_ms: float | None = None
     read_ms_p95: float | None = None
+    driver_fps: float | None = None
+    driver_fourcc: str | None = None
+    driver_exposure: float | None = None
+    driver_auto_exposure: float | None = None
 
 
 class HealthResponse(BaseModel):

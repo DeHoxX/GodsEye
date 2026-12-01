@@ -379,6 +379,18 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                           Tracks: {src.active_tracks}
                         </span>
                       </div>
+                      {src.kind === "webcam" &&
+                        (src.driver_fps != null ||
+                          src.driver_fourcc != null ||
+                          src.driver_exposure != null ||
+                          src.driver_auto_exposure != null) && (
+                          <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10px] text-[var(--text-secondary)]">
+                            <span>Driver FPS: {src.driver_fps ?? "—"}</span>
+                            <span>FOURCC: {src.driver_fourcc ?? "—"}</span>
+                            <span>Exp: {src.driver_exposure ?? "—"}</span>
+                            <span>AutoExp: {src.driver_auto_exposure ?? "—"}</span>
+                          </div>
+                        )}
                       {src.last_error && (
                         <p className="mt-1.5 font-mono text-[11px] text-[var(--accent-bright)]">
                           Last notice: {maskUriPassword(src.last_error)}
