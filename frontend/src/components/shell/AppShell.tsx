@@ -81,7 +81,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <span className="hidden sm:inline">
           {health ? `${health.device.toUpperCase()} · ${health.yolo_model}` : "Connecting..."}
         </span>
-        <span className="text-[var(--border-strong)]">|</span>
+        <span className="text-[var(--text-secondary)]/75" aria-hidden="true">|</span>
         <Sparkles
           className={[
             "size-3.5",

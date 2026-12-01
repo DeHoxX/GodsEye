@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 85 — Polish, step 5: Audit WCAG contrast and pixel hues, fix separator contrast
+- **What:** Audited alpha-composited WCAG contrast ratios (`step5_contrast.csv` / `step5_contrast.txt`) and dominant non-background HSV pixel hues (`step5_hues.txt`) across 5 views (`home_empty`, `home_active`, `sources`, `events_chat_open`, `settings`), and updated the status-pill divider in `frontend/src/components/shell/AppShell.tsx`.
+- **How:** Initial audit of `152` visible text elements found `5` instances below `4.5:1` (`min_ratio=1.91`, the `|` separator in `AppShell.tsx` using `--border-strong`). Replaced `text-[var(--border-strong)]` with `text-[var(--text-secondary)]/75` + `aria-hidden="true"`, rebuilt (`tsc -b && vite build`, exit 0), and re-audited: `total_elements=152`, `min_ratio=7.15`, `count_below_4_5=0`, `count_below_wcag_threshold=0`. Pixel clustering across all 5 PNGs (masking raw video canvas and `/api/media/` frame thumbnails where noted in `step5_hues.txt`) confirmed `0.0%` orange (`15-45 deg`) and top UI swatches centered in emerald green (`140-160 deg`).
+- **Why:** Eliminate low-contrast chrome elements and verify the rebuilt UI adheres strictly to high-contrast emerald green tokens with zero leftover orange or neutral-grey accents.
+
 ### Entry 84 — Polish, step 4: Add close-other-apps camera guidance and verify webcam states
 - **What:** Updated `formatWebcamError` and the disconnected-feed fallback text in `frontend/src/pages/LiveMonitorPage.tsx`, and verified webcam index `99` error handling, `/api/health` latency under error, and live webcam index `0` streaming via `run_step4.py`.
 - **How:** Added explicit guidance to close other apps using the camera alongside enabling `"Let desktop apps access your camera"` in `Windows Settings > Privacy & security > Camera`. Rebuilt frontend (`tsc -b && vite build`, exit 0). Ran `run_step4.py`: webcam index `99` entered `reconnecting` with the full message (`step4_cam99_error.png`), 5 `/api/health` checks returned in `1.71–24.42 ms` (`ui_navigation_ms=58.31`), and clicking `Start webcam` connected webcam index `0` at `640x480` with live YOLO detections (`step4_cam0_live.png`) before clean teardown.
