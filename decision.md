@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 93 — Polish 2, step 6: Auto-build missing frontend/dist in Playwright test and finalize verification
+- **What:** Updated `backend/tests/test_ui_polish_playwright.py` with `_ensure_frontend_dist` (automatically runs `npm run build` when `frontend/dist` is absent, or skips explicitly via `pytest.skip` when `GODSEYE_SKIP_DIST_BUILD=1` or `npm` is unavailable) plus `test_ensure_frontend_dist_skips_when_missing_and_build_disabled`, verified all three dist states (`step6_dist_test.txt`), confirmed zero open port listeners (`step6_ports.txt`), and ran final verification (`step6_verify_checks.txt`).
+- **How:**
+  - Executed `step6_dist_test.txt`: Case A missing `frontend/dist` (`dist_exists_before=False`) automatically built `dist` via `npm run build` and passed (`2 passed in 61.01s`, `CASE_A_EXIT=0`, `dist_exists_after=True`); Case B present `frontend/dist` passed (`2 passed in 26.83s`, `CASE_B_EXIT=0`); Case C missing `frontend/dist` with `GODSEYE_SKIP_DIST_BUILD=1` skipped the E2E test explicitly while passing the guard test (`1 passed, 1 skipped in 8.88s`, `CASE_C_EXIT=0`).
+  - Confirmed `0 listeners` (`LISTENER_COUNT=0`, `PORT_CHECK_EXIT=0`) on ports `3000, 5173, 8000, 8554, 8888` (`step6_ports.txt`).
+  - Final full run (`step6_verify_checks.txt`): `61 passed in 62.77s`, `npx tsc --noEmit` & `npm run build` exit `0` (`FINAL_CHECK_EXIT=0`).
+- **Why:** Ensure Playwright UI tests never fail due to a missing `frontend/dist` folder on clean checkouts while keeping clean skip diagnostics and zero lingering daemon listeners.
+
 ### Entry 92 — Polish 2, step 5: Verify EventEngine track continuity and replay 180s trace across grace periods
 - **What:** Renamed `test_event_engine_box_moved_half_width_during_gap` to `test_event_engine_new_track_id_half_width_shift_limitation` in `backend/tests/test_step6_polish.py`, added `test_event_engine_same_track_id_half_width_shift_after_gap`, replayed `data/test_outputs/detect_trace/detections_run180.csv` across `disappear_grace_sec = 3.0, 5.0, 8.0` (`step5_grace_table.txt`, `step5_grace_summary.txt`), and left `backend/app/events/engine.py` untouched ("no behaviour change").
 - **How:**

@@ -5,8 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
+import os
 import re
+import shutil
 import socket
+import subprocess
 import threading
 import time
 import urllib.request
@@ -128,17 +131,49 @@ def _api_json(method: str, url: str, body: dict[str, Any] | None = None) -> tupl
         return resp.status, json.loads(raw) if raw else None
 
 
-@pytest.mark.skipif(not FRONTEND_DIST.exists(), reason="frontend/dist not built")
+def _ensure_frontend_dist(dist_dir: Path | None = None) -> Path:
+    """Return built frontend/dist path, auto-building via npm if missing or skipping cleanly."""
+    target = dist_dir or FRONTEND_DIST
+    if (target / "index.html").is_file():
+        return target
+
+    if os.environ.get("GODSEYE_SKIP_DIST_BUILD") == "1":
+        pytest.skip(f"frontend/dist not built ({target}) and GODSEYE_SKIP_DIST_BUILD=1")
+
+    npm_bin = shutil.which("npm.cmd") or shutil.which("npm")
+    frontend_dir = REPO_ROOT / "frontend"
+    if not npm_bin or not (frontend_dir / "package.json").is_file():
+        pytest.skip(f"frontend/dist not built ({target}) and npm unavailable")
+
+    proc = subprocess.run(
+        [npm_bin, "run", "build"],
+        cwd=str(frontend_dir),
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0 or not (target / "index.html").is_file():
+        pytest.skip(f"frontend/dist build failed (rc={proc.returncode}): {proc.stderr[-300:]}")
+    return target
+
+
+def test_ensure_frontend_dist_skips_when_missing_and_build_disabled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify explicit skip reason when frontend/dist is missing and auto-build is disabled."""
+    monkeypatch.setenv("GODSEYE_SKIP_DIST_BUILD", "1")
+    with pytest.raises(pytest.skip.Exception, match="frontend/dist not built"):
+        _ensure_frontend_dist(tmp_path / "missing_dist")
+
+
 @pytest.mark.skipif(not SAMPLE_VIDEO.exists(), reason="sample video test.mp4 not found")
 def test_rebuilt_ui_core_flows_and_hidden_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise live stream, timeline, narration, events filter, chat, masking, settings, and hidden routes."""
+    dist_dir = _ensure_frontend_dist()
     monkeypatch.setattr(settings, "db_path", tmp_path / "ui_reg.db")
     monkeypatch.setattr(settings, "thumbnails_dir", tmp_path / "thumbs")
     monkeypatch.setattr(settings, "vlm_interval_sec", 2.0)
 
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
-    wrapped_app = _make_spa_asgi_wrapper(app, FRONTEND_DIST)
+    wrapped_app = _make_spa_asgi_wrapper(app, dist_dir)
     config = uvicorn.Config(wrapped_app, host="127.0.0.1", port=port, log_level="warning")
     server = uvicorn.Server(config)
 
