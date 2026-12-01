@@ -59,6 +59,16 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 95 — Polish 3, step 2: Analyze person track IDs in 180s trace (read-only)
+- **What:** Analyzed all `2,919` `person` rows across `8` track IDs (`[1, 4, 42, 43, 44, 45, 46, 51]`) in `data/test_outputs/detect_trace/detections_run180.csv` without modifying any code (`data/test_outputs/polish3/step2_person_tracks.txt`, `STEP2_EXIT=0`).
+- **How:**
+  - Measured `max person rows in any single frame = 2` (`frame_id=534`; `18 / 2901` person frames).
+  - Found only one overlapping pair: `tracks 1` (`0.00-198.47 s`, `2,849` rows) and `4` (`27.59-35.25 s`, `22` rows) share `18` frames with `mean_iou=0.4412` (`0.4024-0.4726`), where `track 4` (`(299, 208, 637, 479)`) is a cropped right-side sub-box inside `track 1` (`(65, 146, 647, 479)`).
+  - Found all remaining tracks (`1 -> 43 -> 44 -> 45 -> 46 -> 42 -> 51`) have `0` shared frames: sequential ID switches of `0.25-1.28 s` separated by `0.12-0.41 s` (`2-6` frames) after `track 1` dropped at `198.47 s` (`fid=2985`) and a single person returned near the right edge (`200.81-214.31 s`).
+  - Verdict: NOT several real people; combines **(2) duplicate simultaneous tracks on the same person** (`1` & `4`) and **(1) ID switches on one continuous/returning person** (`1 -> 43..51`).
+  - Proposed minimal fix (no code change): pass YOLO NMS `iou=0.45` in `YoloByteTracker.track_frame()` (`backend/app/perception/detector.py`) and/or suppress same-class duplicate new tracks overlapping an active track (`IoU >= 0.35`) in `EventEngine`; widen ByteTrack `match_thresh` (`0.70 -> 0.85`) and `track_buffer` (`45 -> 90`) and/or lower `EventEngine.reassociate_iou_threshold` (`0.50 -> 0.25`) to reduce ID switches.
+- **Why:** Confirm why multiple `person` track IDs appeared in the 180 s webcam trace before choosing tracker or event-engine adjustments.
+
 ### Entry 94 — Polish 3, step 1: Preserve RTSP credentials locally across restart while masking public outputs
 - **What:** Updated `upsert_source` in `backend/app/db/repositories.py` to store the configured RTSP URI (including local credentials) in SQLite instead of `mask_uri_credentials(cfg.uri)`, added masked connect logging in `backend/app/capture/worker.py`, added `backend/tests/test_polish3_step1.py`, updated `backend/tests/test_step5_db_masking.py`, `backend/tests/test_polish2_step3_rtsp.py`, and `docs/SOURCES.md`, and verified live authenticated MediaMTX restart + 20 s leak audit.
 - **How:**
