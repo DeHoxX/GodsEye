@@ -61,15 +61,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
   if (!settings) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 px-6 py-8 md:py-10">
+      <div className="mx-auto max-w-4xl space-y-4 p-6 md:p-10">
         <div className="font-mono text-xs text-[var(--text-secondary)]">Loading runtime settings...</div>
-        <div className="h-40 animate-pulse rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-panel)]" />
+        <div className="h-40 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)]" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
+    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
       <div className="flex items-center justify-between gap-3">
         <a
           href="/"
@@ -183,8 +183,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               <KeyRound className="size-3.5 text-[var(--accent-primary)]" />
               API Key Status (Read-Only from backend/.env)
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
                 <span className="font-mono text-xs text-[var(--text-primary)]">
                   GEMINI_API_KEY
                 </span>
@@ -192,7 +192,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
                   {settings.gemini_api_key_configured ? "Configured" : "Not set"}
                 </Badge>
               </div>
-              <div className="flex items-center justify-between rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2">
                 <span className="font-mono text-xs text-[var(--text-primary)]">
                   ANTHROPIC_API_KEY
                 </span>

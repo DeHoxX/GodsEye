@@ -105,12 +105,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Primary Action + Secondary 2-Col Grid matching Arch-Nemesis */}
-      <nav aria-label="Main navigation" className="space-y-1.5">
+      <nav aria-label="Main navigation" className="space-y-2">
         <button
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
           className={[
-            "flex h-7 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
+            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
             currentRoute === "/"
               ? "border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)]"
               : "border-[var(--border-subtle)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70",
@@ -130,7 +130,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={() => handleNavClick(route, isMobile)}
                   className={[
-                    "flex h-7 items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
+                    "flex h-8 items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
                     active
                       ? "border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)]"
                       : "border-[var(--border-subtle)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-primary)]",

@@ -188,7 +188,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           : "C:\\Videos\\camera-clip.mp4";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
+    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
       <div className="flex items-center justify-between gap-3">
         <a
           href="/"
@@ -257,8 +257,8 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
                 <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
                   Source Type
                 </label>

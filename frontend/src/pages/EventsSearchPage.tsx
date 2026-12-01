@@ -203,7 +203,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
   const providerUnhealthy = health?.vlm_status === "unhealthy";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
+    <div className="mx-auto max-w-4xl space-y-6 p-6 md:p-10">
       <div className="flex items-center justify-between gap-3">
         <a
           href="/"
