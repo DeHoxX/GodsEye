@@ -13,22 +13,35 @@ from app.capture.base import FramePacket, TrackDetection
 from app.config import settings
 
 
+def _bbox_intersection(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> int:
+    ix1 = max(a[0], b[0])
+    iy1 = max(a[1], b[1])
+    ix2 = min(a[2], b[2])
+    iy2 = min(a[3], b[3])
+    return max(0, ix2 - ix1) * max(0, iy2 - iy1)
+
+
+def _bbox_area(box: tuple[int, int, int, int]) -> int:
+    return max(0, box[2] - box[0]) * max(0, box[3] - box[1])
+
+
 def _bbox_iou(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> float:
-    ax1, ay1, ax2, ay2 = a
-    bx1, by1, bx2, by2 = b
-    ix1 = max(ax1, bx1)
-    iy1 = max(ay1, by1)
-    ix2 = min(ax2, bx2)
-    iy2 = min(ay2, by2)
-    iw = max(0, ix2 - ix1)
-    ih = max(0, iy2 - iy1)
-    inter = iw * ih
+    inter = _bbox_intersection(a, b)
     if inter <= 0:
         return 0.0
-    area_a = max(0, ax2 - ax1) * max(0, ay2 - ay1)
-    area_b = max(0, bx2 - bx1) * max(0, by2 - by1)
-    union = area_a + area_b - inter
+    union = _bbox_area(a) + _bbox_area(b) - inter
     return float(inter) / float(union) if union > 0 else 0.0
+
+
+def _bbox_containment(
+    inner: tuple[int, int, int, int], outer: tuple[int, int, int, int]
+) -> float:
+    """Return intersection(inner, outer) / area(inner)."""
+    area_inner = _bbox_area(inner)
+    if area_inner <= 0:
+        return 0.0
+    inter = _bbox_intersection(inner, outer)
+    return float(inter) / float(area_inner) if inter > 0 else 0.0
 
 
 @dataclass
@@ -43,6 +56,7 @@ class TrackStateEntry:
     hits: int = 1
     consecutive_hits: int = 1
     entered_emitted: bool = False
+    suppressed_by_track_id: int | None = None
     stationary_anchor_bbox: tuple[int, int, int, int] = (0, 0, 0, 0)
     stationary_since_ts: float = 0.0
     stationary_emitted: bool = False
@@ -84,6 +98,7 @@ class EventEngine:
         reassociate_iou_threshold: float = 0.5,
         stationary_seconds: float | None = None,
         stationary_iou_threshold: float | None = None,
+        containment_overlap_threshold: float | None = None,
     ) -> None:
         self.confirm_hits = confirm_hits
         self.disappear_grace_sec = disappear_grace_sec
@@ -96,8 +111,51 @@ class EventEngine:
             if stationary_iou_threshold is not None
             else settings.stationary_iou_threshold
         )
+        self.containment_overlap_threshold = (
+            containment_overlap_threshold
+            if containment_overlap_threshold is not None
+            else settings.containment_overlap_threshold
+        )
         self._lock = threading.Lock()
         self._sources: dict[str, SourceTrackerHistory] = {}
+
+    def _active_container_id(
+        self,
+        history: SourceTrackerHistory,
+        candidate: TrackStateEntry,
+        seen_ids: set[int],
+        now_ts: float,
+    ) -> int | None:
+        """Return active confirmed same-class container track id, or None."""
+        release_threshold = min(0.5, self.containment_overlap_threshold)
+        if candidate.suppressed_by_track_id is not None:
+            prior = history.tracks.get(candidate.suppressed_by_track_id)
+            if (
+                prior is not None
+                and prior.track_id != candidate.track_id
+                and prior.entered_emitted
+                and prior.class_name == candidate.class_name
+                and (now_ts - prior.last_seen_ts) < self.disappear_grace_sec
+                and _bbox_containment(candidate.last_bbox, prior.last_bbox) >= release_threshold
+            ):
+                return prior.track_id
+            candidate.suppressed_by_track_id = None
+
+        for other_id, other in history.tracks.items():
+            if (
+                other_id == candidate.track_id
+                or other_id not in seen_ids
+                or not other.entered_emitted
+                or other.class_name != candidate.class_name
+            ):
+                continue
+            if (
+                _bbox_containment(candidate.last_bbox, other.last_bbox)
+                >= self.containment_overlap_threshold
+            ):
+                candidate.suppressed_by_track_id = other_id
+                return other_id
+        return None
 
     def reset_source(self, source_id: str) -> None:
         """Clear track history when a source restarts or is removed."""
@@ -120,6 +178,7 @@ class EventEngine:
         with self._lock:
             history = self._sources.setdefault(packet.source_id, SourceTrackerHistory())
             seen_ids: set[int] = set()
+            frame_entries: list[tuple[TrackStateEntry, TrackDetection]] = []
 
             for det in detections:
                 seen_ids.add(det.track_id)
@@ -152,8 +211,19 @@ class EventEngine:
                     entry.last_conf = det.confidence
                     entry.last_bbox = det.bbox_xyxy
                     entry.last_seen_ts = now_ts
+                frame_entries.append((entry, det))
 
-                if not entry.entered_emitted and entry.consecutive_hits >= self.confirm_hits:
+            # Evaluate candidate confirmation largest-box-first so outer tracks confirm
+            # before any simultaneous inner sub-box and suppress duplicate entries.
+            for entry, _ in sorted(
+                frame_entries, key=lambda item: _bbox_area(item[0].last_bbox), reverse=True
+            ):
+                if entry.entered_emitted:
+                    continue
+                if self._active_container_id(history, entry, seen_ids, now_ts) is not None:
+                    entry.consecutive_hits = 0
+                    continue
+                if entry.consecutive_hits >= self.confirm_hits:
                     reassoc_id: int | None = None
                     reassoc_best_iou = 0.0
                     for other_id, other in history.tracks.items():
@@ -196,6 +266,7 @@ class EventEngine:
                             )
                         )
 
+            for entry, det in frame_entries:
                 # Stationary object/person check
                 iou = _bbox_iou(entry.stationary_anchor_bbox, det.bbox_xyxy)
                 if iou >= self.stationary_iou_threshold:

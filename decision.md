@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 104 — Tracks 1, step 2: Same-class containment suppression in EventEngine
+- **What & Why:** Duplicate sub-box detections (like `person #4` inside `person #1` in `detections_run180.csv` with IoU `0.40-0.47` but containment `intersection / candidate_area` `0.815-1.0`) created false `entered`, `count_changed`, and `left` events for one person.
+- **How:**
+  - Added named setting `containment_overlap_threshold: float = 0.85` to `Settings` (`backend/app/config.py`) and `EventEngine.__init__` (`backend/app/events/engine.py`).
+  - Shared `_bbox_intersection` and `_bbox_area` helpers to implement `_bbox_containment(inner, outer) = intersection / area(inner)`.
+  - In `EventEngine.process_detections`, evaluate candidate confirmation largest-box-first and call `_active_container_id`: a candidate track of class `C` (`not entry.entered_emitted`) overlapping an active seen confirmed track of the same class `C` with containment `>= 0.85` stores `suppressed_by_track_id` and resets `consecutive_hits = 0` (emitting neither `entered`, `count_changed`, nor `left`). Suppression holds while that container remains within `disappear_grace_sec` and containment stays `>= min(0.5, threshold)` (preventing momentary border jitter around `0.815-0.825` from escaping), while requiring `other_id in seen_ids` to initiate suppression so `test_left_repro.py` gap re-association still works seamlessly. Once the container is absent for `>= disappear_grace_sec` (or cleanly separates), the candidate promotes and emits `entered` once after `confirm_hits` consecutive uncontained frames.
+  - Added `backend/tests/test_tracks1_containment.py` (7 tests) proving 4 failed before (`4 failed, 3 passed in 0.77s`) and all 7 pass after (`7 passed in 0.44s`), with full suite `72 passed in 69.41s`, `tsc --noEmit` (`STEP2_TSC_EXIT=0`), and `npm run build` (`STEP2_BUILD_EXIT=0`).
+
 ### Entry 103 — Tracks 1, step 1: Baseline EventEngine CSV replay, test.mp4 loop, and class-flip count
 - **What & Why:** Measured baseline `EventEngine` behavior before adding any duplicate-sub-box rule so Step 2 and Step 3 have exact before/after numbers.
 - **How:**

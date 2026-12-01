@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     # Event Engine & Retention (Milestone B)
     stationary_seconds: float = 10.0
     stationary_iou_threshold: float = 0.85
+    containment_overlap_threshold: float = 0.85
     retention_days: int = 7
     max_storage_mb: int = 512
 
