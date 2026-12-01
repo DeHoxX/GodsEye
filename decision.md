@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 75 — UI rebuild, step 2: Capture current GodsEyE UI before rebuilding
+- **What:** Captured baseline screenshots (1440x900) of every existing GodsEyE page and shell state under `data\test_outputs\ui_rebuild\godseye_before\`.
+- **How:** Started GodsEyE backend (`uvicorn` on 127.0.0.1:8000 with isolated `ui_test.db` and `GODSEYE_VLM_PROVIDER=claude`) and Vite dev server (`127.0.0.1:5173`), then captured 7 screenshots via Playwright (`before_home.png`, `before_sources.png`, `before_modules.png`, `before_events.png`, `before_triggers.png`, `before_settings.png`, `before_home_collapsed.png`). Fixed test env `GODSEYE_VLM_INTERVAL_SEC` from 3600 to 60 so `GET /api/settings` validation (`<= 60`) returned HTTP 200.
+- **Why:** Preserve a visual "before" snapshot of the current UI (including sample-video defaults, visible Modules/Triggers routes, and current forest-green cards/sidebar layout) to measure against Arch-Nemesis in step 3 and verify the rebuild in step 6.
+
 ### Entry 74 — UI rebuild, step 1: Capture Arch-Nemesis reference UI and inventory pages
 - **What:** Started the read-only Arch-Nemesis web app (`reference\arch-nemesis\apps\web`) locally on port 3000 and captured desktop screenshots (1440x900) of its pages and states under `data\test_outputs\ui_rebuild\arch\`.
 - **How:** Ran `npm run dev -- --port 3000` in `reference\arch-nemesis\apps\web` without altering any reference files, then used headless Chromium Playwright (`capture_arch.py` over `http://localhost:3000`) to capture 10 screenshots (`arch_home_empty_dark.png`, `arch_home_sidebar_open.png`, `arch_home_light.png`, `arch_history_empty.png`, `arch_history_active.png`, `arch_sidebar_active.png`, `arch_estimator.png`, `arch_models.png`, `arch_models_advisor.png`, `arch_admin.png`) alongside existing `reference\screenshots\arch_01..07*.png`, and inspected all 9 app routes (`/`, `/history`, `/models`, `/models/advisor`, `/models/[...repoId]`, `/estimator`, `/design/[id]`, `/admin`, `/admin/designs/[id]/[n]`).
