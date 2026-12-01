@@ -12,8 +12,9 @@ export const Card: React.FC<CardProps> = ({
   ...props
 }) => (
   <div
+    style={{ boxShadow: "var(--shadow-card)" }}
     className={[
-      "rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-[var(--shadow-card)] transition-colors duration-200",
+      "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm transition-colors duration-200",
       interactive
         ? "hover:border-[var(--accent-primary)]/60 hover:bg-[var(--bg-surface)]/80"
         : "",
@@ -131,8 +132,11 @@ export const EmptyStateCard: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div className="flex flex-col items-center justify-center rounded-[14px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)]/70 px-6 py-12 text-center shadow-[var(--shadow-card)]">
-    <div className="mb-3 flex size-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+  <div
+    style={{ boxShadow: "var(--shadow-card)" }}
+    className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)]/70 px-6 py-12 text-center shadow-sm"
+  >
+    <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
       {icon}
     </div>
     <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>

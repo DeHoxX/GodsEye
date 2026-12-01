@@ -69,16 +69,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate?.("/")}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate?.("/");
+          }}
           className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
           Back to Live Monitor
-        </button>
+        </a>
         <span className="font-mono text-xs text-[var(--text-secondary)]">
           Runtime Configuration
         </span>

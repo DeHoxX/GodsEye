@@ -188,20 +188,30 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           : "C:\\Videos\\camera-clip.mp4";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate("/")}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("/");
+          }}
           className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
           Back to Live Monitor
-        </button>
+        </a>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={() => onNavigate("/")}>
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate("/");
+            }}
+            className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+          >
             Live View
-          </Button>
+          </a>
           <span className="font-mono text-xs text-[var(--text-secondary)]">
             {sources.length} {sources.length === 1 ? "source" : "sources"}
           </span>

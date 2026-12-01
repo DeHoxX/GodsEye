@@ -248,7 +248,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           style={{ width }}
           className="relative hidden shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] md:block"
         >
-          <div className="sticky top-0 h-screen">{renderContent(false)}</div>
+          <div className="sticky top-0 h-screen bg-[var(--bg-panel)]">{renderContent(false)}</div>
           <div
             onMouseDown={handleDragStart}
             title="Drag to resize sidebar"

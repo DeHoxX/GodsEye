@@ -203,20 +203,30 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
   const providerUnhealthy = health?.vlm_status === "unhealthy";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 pt-14 pb-10">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate?.("/")}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate?.("/");
+          }}
           className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
           Back to Live Monitor
-        </button>
+        </a>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" onClick={() => onNavigate?.("/sources")}>
+          <a
+            href="/sources"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate?.("/sources");
+            }}
+            className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+          >
             Sources
-          </Button>
+          </a>
           <span className="font-mono text-xs text-[var(--text-secondary)]">
             {events.length} events · {descriptions.length} notes
           </span>

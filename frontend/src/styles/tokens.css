@@ -50,6 +50,8 @@
 }
 
 @theme inline {
+  --radius-lg: 10px;
+  --radius-xl: 14px;
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-display: var(--font-display);

@@ -365,7 +365,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
   // Active Live Stream Workspace
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-6 py-8 md:py-10">
+    <div className="mx-auto max-w-6xl space-y-6 px-6 pt-14 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
