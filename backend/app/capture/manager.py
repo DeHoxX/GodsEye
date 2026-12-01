@@ -166,6 +166,23 @@ class SourceManager:
                 self._start_workers_locked(entry)
             return self._to_public(entry)
 
+    def restore_source(self, cfg: SourceRuntimeConfig) -> SourcePublic:
+        """Register a persisted source in stopped state without starting capture."""
+        restored = SourceRuntimeConfig(
+            id=cfg.id,
+            name=cfg.name,
+            kind=cfg.kind,
+            uri=cfg.uri,
+            enabled=False,
+            frame_skip=cfg.frame_skip,
+            target_fps=cfg.target_fps,
+            loop_file=cfg.loop_file,
+        )
+        entry = _ManagedSource(config=restored)
+        with self._lock:
+            self._sources[restored.id] = entry
+            return self._to_public(entry)
+
     def update_source(self, source_id: str, payload: SourceUpdate) -> SourcePublic | None:
         with self._lock:
             entry = self._sources.get(source_id)

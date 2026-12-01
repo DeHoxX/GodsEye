@@ -80,6 +80,8 @@ async def lifespan(app: FastAPI):
         event_bus=event_bus,
         module_registry=module_registry,
     )
+    for saved_cfg in await repo.list_sources():
+        manager.restore_source(saved_cfg)
     vlm_provider = create_vlm_provider()
     vlm_worker = VLMWorker(
         provider=vlm_provider,

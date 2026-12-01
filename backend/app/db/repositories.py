@@ -103,6 +103,9 @@ class GodsEyeRepository:
     async def delete_source(self, source_id: str) -> None:
         await self.db.conn.execute("DELETE FROM events_fts WHERE source_id = ?", (source_id,))
         await self.db.conn.execute("DELETE FROM descriptions_fts WHERE source_id = ?", (source_id,))
+        await self.db.conn.execute("DELETE FROM events WHERE source_id = ?", (source_id,))
+        await self.db.conn.execute("DELETE FROM descriptions WHERE source_id = ?", (source_id,))
+        await self.db.conn.execute("DELETE FROM source_modules WHERE source_id = ?", (source_id,))
         await self.db.conn.execute("DELETE FROM sources WHERE id = ?", (source_id,))
         await self.db.conn.commit()
 
