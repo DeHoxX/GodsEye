@@ -59,6 +59,15 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 98 — Polish 4, step 1: Audit failed RTSP connections for leaks and add regression pytest
+- **What:** Tested three failed RTSP connection modes against authenticated MediaMTX (`cam`/`TestPass123`) + FFmpeg for `25 s` each—`(a)` wrong password (`WrongPass999`), `(b)` wrong path (`/nopath`), and `(c)` unused port—audited all `7` public/runtime surfaces for leaks (`step1_results.txt`), documented the wrong-password UX, and added `backend/tests/test_polish4_step1_failed_leaks.py`.
+- **How:**
+  - States at `25 s`: `(a)` `reconnecting` (`reconnect_attempts=4`, `last_error='Could not connect to RTSP stream'`), `(b)` `reconnecting` (`reconnect_attempts=5`, `last_error='Could not connect to RTSP stream'`), `(c)` `connecting` (`reconnect_attempts=0`, `last_error=None`, waiting on OpenCV's internal `30 s` timeout).
+  - Leak counts (`TestPass123` / `WrongPass999` / `***:***`): `backend_log` (`0 / 0 / 0`), `GET /api/sources` (`0 / 0 / 3`), `GET /api/health` (`0 / 0 / 0`), `GET /api/events` (`0 / 0 / 0`), `Sources page HTML` (`0 / 0 / 3`), `browser console` (`0 / 0 / 0`), `Live Monitor WS` (`0 / 0 / 0`).
+  - UX finding for wrong password `(a)`: UI shows `RECONNECTING`, masked URI `rtsp://***:****@127.0.0.1:<port>/x`, and `Last notice: Could not connect to RTSP stream`, which does NOT distinguish bad credentials from a missing path or unreachable host.
+  - Regression suite (`step1_pytest.txt`): `1 passed in 9.36s` (`PYTEST_STEP1_EXIT=0`), full `pytest -q` `63 passed`.
+- **Why:** Prove failed RTSP connects (wrong password, wrong path, closed port) never expose raw credentials and lock that guarantee with a regression pytest.
+
 ### Entry 97 — Polish 3, step 4: Final verification and clean port/repo state
 - **What:** Verified all test ports (`3000, 5173, 8000, 8554, 8888`) have zero open listeners (`data/test_outputs/polish3/step4_ports.txt`), ran the full backend and frontend verification suite (`data/test_outputs/polish3/step4_verify_checks.txt`), and verified clean git state (`data/test_outputs/polish3/step4_git.txt`).
 - **How:**
