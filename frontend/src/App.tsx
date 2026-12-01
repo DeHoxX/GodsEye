@@ -29,9 +29,28 @@ export function App() {
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem("godseye.sidebar.collapsed");
+      return saved === null ? true : saved === "true";
+    } catch {
+      return true;
+    }
+  });
   const [sidebarWidth, setSidebarWidth] = useState(256);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("godseye.sidebar.collapsed", String(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
 
   const navigate = useCallback((nextRoute: NavRoute) => {
     setRoute(nextRoute);
@@ -77,7 +96,7 @@ export function App() {
       onSelectSource={setSelectedSourceId}
       health={health}
       sidebarCollapsed={sidebarCollapsed}
-      onToggleSidebarCollapsed={() => setSidebarCollapsed((c) => !c)}
+      onToggleSidebarCollapsed={toggleSidebarCollapsed}
       sidebarWidth={sidebarWidth}
       onResizeSidebarWidth={setSidebarWidth}
       mobileMenuOpen={mobileMenuOpen}
@@ -103,9 +122,11 @@ export function App() {
         />
       )}
       {route === "/modules" && <ModulesPage sources={sources} />}
-      {route === "/events" && <EventsSearchPage sources={sources} health={health} />}
+      {route === "/events" && (
+        <EventsSearchPage sources={sources} health={health} onNavigate={navigate} />
+      )}
       {route === "/triggers" && <TriggersPage sources={sources} />}
-      {route === "/settings" && <SettingsPage />}
+      {route === "/settings" && <SettingsPage onNavigate={navigate} />}
     </AppShell>
   );
 }

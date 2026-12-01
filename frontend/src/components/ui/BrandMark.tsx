@@ -4,34 +4,37 @@ interface BrandMarkProps {
   compact?: boolean;
 }
 
+/** Minimal geometric hexagon-eye mark matching Arch-Nemesis BrandMark geometry in green. */
 export const BrandMark: React.FC<BrandMarkProps> = ({ compact = false }) => {
   return (
     <div className="flex items-center gap-2.5 select-none">
-      <div className="relative flex size-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-sm">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-4 text-[var(--accent-primary)]"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 28 28"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="shrink-0"
+        aria-hidden="true"
+      >
+        <path
+          d="M14 2L24.5 8V20L14 26L3.5 20V8L14 2Z"
+          stroke="var(--accent-primary)"
+          strokeWidth="1.5"
           strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z" />
-          <circle cx="12" cy="12" r="3.2" className="stroke-[var(--accent-lime)]" />
-          <circle cx="12" cy="12" r="1.1" fill="var(--accent-lime)" stroke="none" />
-        </svg>
-      </div>
+        />
+        <path
+          d="M7.5 14C9.5 10.6 11.7 9 14 9C16.3 9 18.5 10.6 20.5 14C18.5 17.4 16.3 19 14 19C11.7 19 9.5 17.4 7.5 14Z"
+          stroke="var(--text-secondary)"
+          strokeWidth="1.3"
+          strokeLinejoin="round"
+        />
+        <circle cx="14" cy="14" r="2.2" fill="var(--accent-primary)" />
+      </svg>
       {!compact && (
-        <div className="flex items-baseline gap-1.5">
-          <span className="font-mono text-xs font-semibold tracking-[0.14em] text-[var(--text-primary)] uppercase">
-            GODSEYE
-          </span>
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-[var(--accent-lime)]">
-            LIVE AI
-          </span>
-        </div>
+        <span className="font-mono text-xs font-semibold tracking-wider text-[var(--text-primary)] uppercase">
+          GODSEYE
+        </span>
       )}
     </div>
   );

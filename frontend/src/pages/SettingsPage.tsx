@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, HardDrive, KeyRound, Save, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, HardDrive, KeyRound, Save, Sparkles } from "lucide-react";
 import { fetchSettings, patchSettings } from "../api/client";
 import type { AppSettingsView } from "../types/api";
 import {
@@ -7,10 +7,14 @@ import {
   Button,
   Card,
   ErrorBanner,
-  SectionEyebrow,
 } from "../components/ui/Primitives";
+import type { NavRoute } from "../components/shell/Sidebar";
 
-export const SettingsPage: React.FC = () => {
+interface SettingsPageProps {
+  onNavigate?: (route: NavRoute) => void;
+}
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
   const [settings, setSettings] = useState<AppSettingsView | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -57,28 +61,41 @@ export const SettingsPage: React.FC = () => {
 
   if (!settings) {
     return (
-      <div className="space-y-4">
-        <SectionEyebrow>Runtime Configuration</SectionEyebrow>
-        <div className="h-40 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+      <div className="mx-auto max-w-5xl space-y-4 px-6 py-8 md:py-10">
+        <div className="font-mono text-xs text-[var(--text-secondary)]">Loading runtime settings...</div>
+        <div className="h-40 animate-pulse rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-panel)]" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-[var(--border-subtle)] pb-5">
-        <SectionEyebrow>VLM Provider · Detection · SQLite Retention</SectionEyebrow>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate?.("/")}
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back to Live Monitor
+        </button>
+        <span className="font-mono text-xs text-[var(--text-secondary)]">
+          Runtime Configuration
+        </span>
+      </div>
+
+      <div className="border-b border-[var(--border-subtle)] pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           System Settings
         </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Configure AI scene narration cadence, detector sensitivity, and storage retention. API secrets stay in <code className="font-mono text-[var(--accent-lime)]">backend/.env</code> only.
+        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+          Configure AI scene narration cadence, detection thresholds, and storage retention. Secrets stay in backend/.env.
         </p>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-elevated)] px-4 py-2.5 font-mono text-xs text-[var(--accent-lime)]">
+        <div className="flex items-center gap-2 rounded-[14px] border border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] px-4 py-2.5 font-mono text-xs text-[var(--accent-bright)]">
           <CheckCircle2 className="size-4" />
           Runtime settings persisted to SQLite and applied live.
         </div>
@@ -88,7 +105,7 @@ export const SettingsPage: React.FC = () => {
         {/* VLM Provider Config */}
         <Card className="space-y-4 p-5 lg:col-span-6">
           <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
-            <Sparkles className="size-4 text-[var(--accent-lime)]" />
+            <Sparkles className="size-4 text-[var(--accent-primary)]" />
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
               Vision-Language Model (VLM)
             </h2>
@@ -182,7 +199,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
             <p className="mt-2 font-mono text-[11px] text-[var(--text-secondary)]">
-              Active Gemini model: <span className="text-[var(--accent-lime)]">{settings.gemini_model || "(auto)"}</span>
+              Active Gemini model: <span className="text-[var(--accent-bright)]">{settings.gemini_model || "(auto)"}</span>
             </p>
           </div>
         </Card>
@@ -279,7 +296,7 @@ export const SettingsPage: React.FC = () => {
 
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3.5 py-2.5 font-mono text-xs text-[var(--text-secondary)]">
             Current SQLite + Thumbnails footprint:{" "}
-            <span className="font-semibold text-[var(--accent-lime)]">
+            <span className="font-semibold text-[var(--accent-bright)]">
               {(settings.storage_bytes / (1024 * 1024)).toFixed(2)} MB
             </span>
           </div>

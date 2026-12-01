@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  ArrowLeft,
   Camera,
   Edit3,
   Play,
@@ -23,7 +24,6 @@ import {
   Card,
   EmptyStateCard,
   ErrorBanner,
-  SectionEyebrow,
 } from "../components/ui/Primitives";
 import type { NavRoute } from "../components/shell/Sidebar";
 
@@ -134,14 +134,32 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="border-b border-[var(--border-subtle)] pb-5">
-        <SectionEyebrow>Capture Threads · Auto-Reconnect RTSP</SectionEyebrow>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate("/")}
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back to Live Monitor
+        </button>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => onNavigate("/")}>
+            Live View
+          </Button>
+          <span className="font-mono text-xs text-[var(--text-secondary)]">
+            {sources.length} {sources.length === 1 ? "source" : "sources"}
+          </span>
+        </div>
+      </div>
+
+      <div className="border-b border-[var(--border-subtle)] pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Video Sources
         </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Manage webcams, RTSP cameras, and local playback streams. RTSP credentials are masked in all views.
+        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+          Manage webcams, RTSP cameras, and local playback streams. Passwords stay masked in all views.
         </p>
       </div>
 
@@ -171,7 +189,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
               />
             </div>
 
@@ -189,7 +207,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                     else if (next === "rtsp") setUri("rtsp://user:password@192.168.1.10:554/stream1");
                     else setUri(health?.extra?.sample_test_video_path || "data/sample_videos/test.mp4");
                   }}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
                 >
                   <option value="file">Video File</option>
                   <option value="rtsp">RTSP / IP Camera</option>
@@ -207,7 +225,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   max={30}
                   value={frameSkip}
                   onChange={(e) => setFrameSkip(Number(e.target.value))}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
                 />
               </div>
             </div>
@@ -222,7 +240,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 value={uri}
                 onChange={(e) => setUri(e.target.value)}
                 placeholder={kind === "rtsp" ? "rtsp://user:pass@host:554/stream" : "data/sample_videos/test.mp4"}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
               />
             </div>
 
@@ -239,7 +257,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   value={targetFps}
                   onChange={(e) => setTargetFps(e.target.value)}
                   placeholder="Native"
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
                 />
               </div>
               <label className="mt-5 flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
@@ -310,12 +328,12 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                         <span>Skip: {src.frame_skip}</span>
                         <span>Cap: {src.capture_fps.toFixed(1)} fps</span>
                         <span>Det: {src.detection_fps.toFixed(1)} fps</span>
-                        <span className="text-[var(--accent-lime)]">
+                        <span className="text-[var(--accent-bright)]">
                           Tracks: {src.active_tracks}
                         </span>
                       </div>
                       {src.last_error && (
-                        <p className="mt-1.5 font-mono text-[11px] text-[var(--accent-lime)]">
+                        <p className="mt-1.5 font-mono text-[11px] text-[var(--accent-bright)]">
                           Last notice: {maskUriPassword(src.last_error)}
                         </p>
                       )}

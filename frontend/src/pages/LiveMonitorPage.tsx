@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  ArrowUpRight,
   Camera,
   Eye,
   Play,
   Radio,
+  Search,
+  Settings,
   Sparkles,
   Square,
   Video,
@@ -32,7 +35,6 @@ import {
   Badge,
   Button,
   Card,
-  EmptyStateCard,
   ErrorBanner,
   MetricTile,
   SectionEyebrow,
@@ -245,30 +247,113 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
   const latestDescription = descriptions[0] ?? null;
 
+  // Empty Studio Hero matching Arch-Nemesis `/` (`arch_01_home_desktop.png`)
+  if (!selectedSource) {
+    return (
+      <div className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-6 py-12">
+        <SectionEyebrow>LIVE VISION STUDIO</SectionEyebrow>
+
+        <h1 className="mt-4 text-center text-4xl font-semibold tracking-tight leading-[1.08] sm:text-5xl md:text-6xl">
+          <span className="block text-[var(--text-primary)]">What are we</span>
+          <span className="block bg-gradient-to-r from-[#ECFDF5] via-[#86EFAC] to-[#10B981] bg-clip-text text-transparent">
+            watching today?
+          </span>
+        </h1>
+
+        <p className="mt-4 max-w-lg text-center text-sm text-[var(--text-secondary)]/85 sm:text-base">
+          Real-time object tracking, live AI scene descriptions, and searchable video events.
+        </p>
+
+        {error && (
+          <div className="mt-5 w-full max-w-2xl">
+            <ErrorBanner message={error} onDismiss={() => setError(null)} />
+          </div>
+        )}
+
+        {/* Composer / Quick Launch Card matching Arch-Nemesis composer geometry */}
+        <div className="mt-8 w-full max-w-2xl rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 shadow-[var(--shadow-card)]">
+          <div className="flex items-center gap-3 rounded-lg bg-[var(--bg-canvas)]/75 px-3.5 py-3">
+            <Eye className="size-4 shrink-0 text-[var(--accent-primary)]" />
+            <span className="text-sm text-[var(--text-secondary)]/85">
+              Connect a camera, RTSP stream, or video file to start live monitoring...
+            </span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
+            <span className="font-mono text-[11px] text-[var(--text-secondary)]/75">
+              Real-time detection · Local SQLite timeline
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => onNavigate("/sources")}>
+                Add Custom Source
+              </Button>
+              <Button
+                onClick={handleQuickStartSample}
+                disabled={busySourceId === "__sample__"}
+              >
+                <Play className="size-3.5" />
+                Load Sample Feed
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Hairline Divider */}
+        <div className="mt-7 flex w-full max-w-2xl items-center gap-3">
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+          <span className="font-mono text-[10px] tracking-widest text-[var(--text-secondary)]/70 uppercase">
+            EXPLORE WORKSPACE
+          </span>
+          <div className="h-px flex-1 bg-[var(--border-subtle)]" />
+        </div>
+
+        {/* 3 Starter Shortcut Pills matching Arch-Nemesis */}
+        <div className="mt-4 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {[
+            { label: "Manage video sources", route: "/sources" as NavRoute, icon: Camera },
+            { label: "Search & Ask-the-Video", route: "/events" as NavRoute, icon: Search },
+            { label: "AI & runtime settings", route: "/settings" as NavRoute, icon: Settings },
+          ].map(({ label, route, icon: Icon }) => (
+            <button
+              key={route}
+              type="button"
+              onClick={() => onNavigate(route)}
+              className="flex h-10 items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)]/90 px-3 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)]/50 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Icon className="size-3.5 shrink-0 text-[var(--accent-primary)]" />
+                <span className="truncate">{label}</span>
+              </span>
+              <ArrowUpRight className="size-3.5 shrink-0 opacity-60" />
+            </button>
+          ))}
+        </div>
+
+        <p className="mt-6 font-mono text-[11px] tracking-widest text-[var(--text-secondary)]/65 uppercase">
+          CAPTURE → DETECT → NARRATE
+        </p>
+      </div>
+    );
+  }
+
+  // Active Live Stream Workspace
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+    <div className="mx-auto max-w-6xl space-y-6 px-6 py-8 md:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
-          <SectionEyebrow>Real-Time Surveillance Canvas</SectionEyebrow>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Live Monitor
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Newest-frame YOLO11 + ByteTrack detection overlay, VLM scene narration, and live rules feed.
+          <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+            Real-time object detection, live scene descriptions, and event stream.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {sources.length === 0 && (
-            <Button
-              onClick={handleQuickStartSample}
-              disabled={busySourceId === "__sample__"}
-            >
-              <Play className="size-3.5" />
-              Start Sample Video
-            </Button>
-          )}
+          <Button variant="outline" onClick={() => onNavigate("/events")}>
+            <Search className="size-3.5" />
+            Events &amp; Ask AI
+          </Button>
           <Button variant="secondary" onClick={() => onNavigate("/sources")}>
             <Camera className="size-3.5" />
             Manage Sources
@@ -279,290 +364,262 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {/* Source Selector Strip */}
-      {sources.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {sources.map((src) => {
-              const selected = selectedSource?.id === src.id;
-              return (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => onSelectSource(src.id)}
-                  className={[
-                    "inline-flex h-8 items-center gap-2 rounded-lg border px-3 font-mono text-xs transition-colors cursor-pointer",
-                    selected
-                      ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] font-semibold text-[var(--accent-lime)]"
-                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]",
-                  ].join(" ")}
-                >
-                  <Video className="size-3.5" />
-                  <span>{src.name}</span>
-                  <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] uppercase">
-                    {src.state}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedSource && (
-            <div className="flex items-center gap-2">
-              <Button
-                variant={streamMode === "ws" ? "primary" : "outline"}
-                size="sm"
-                onClick={() => setStreamMode("ws")}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {sources.map((src) => {
+            const selected = selectedSource.id === src.id;
+            return (
+              <button
+                key={src.id}
+                type="button"
+                onClick={() => onSelectSource(src.id)}
+                className={[
+                  "inline-flex h-8 items-center gap-2 rounded-lg border px-3 font-mono text-xs transition-colors cursor-pointer",
+                  selected
+                    ? "border-[var(--accent-primary)]/60 bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+                ].join(" ")}
               >
-                WebSocket
-              </Button>
-              <Button
-                variant={streamMode === "mjpeg" ? "primary" : "outline"}
-                size="sm"
-                onClick={() => setStreamMode("mjpeg")}
-              >
-                MJPEG
-              </Button>
-              <Button
-                variant={selectedSource.state === "connected" ? "secondary" : "primary"}
-                size="sm"
-                disabled={busySourceId === selectedSource.id}
-                onClick={() => handleToggleRun(selectedSource)}
-              >
-                {selectedSource.state === "connected" ? (
-                  <>
-                    <Square className="size-3" /> Stop Feed
-                  </>
-                ) : (
-                  <>
-                    <Play className="size-3" /> Start Feed
-                  </>
-                )}
-              </Button>
-            </div>
-          )}
+                <Video className="size-3.5 text-[var(--accent-primary)]" />
+                <span>{src.name}</span>
+                <span className="rounded-full bg-[var(--bg-canvas)] px-1.5 py-0.5 text-[10px] uppercase">
+                  {src.state}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
 
-      {!selectedSource ? (
-        <EmptyStateCard
-          icon={<Eye className="size-5" />}
-          title="No video sources configured yet"
-          description="Connect a local webcam, RTSP camera, or the bundled sample stream to view real-time emerald detection overlays and live AI scene descriptions."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button onClick={handleQuickStartSample} disabled={busySourceId === "__sample__"}>
-                <Play className="size-3.5" /> Load Sample Feed
-              </Button>
-              <Button variant="outline" onClick={() => onNavigate("/sources")}>
-                Add Custom Source
-              </Button>
-            </div>
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left 8 Columns: Live Video Canvas + VLM Scene Narration */}
-          <div className="space-y-4 lg:col-span-8">
-            <Card className="overflow-hidden p-3">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge tone={selectedSource.state === "connected" ? "emerald" : "surface"}>
-                    <Radio className="size-3" />
-                    {selectedSource.state.toUpperCase()}
-                  </Badge>
-                  <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
-                    {selectedSource.name}
-                  </span>
-                  <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                    {streamMode === "ws"
-                      ? wsConnected
-                        ? "WS Binary Live"
-                        : "WS Idle"
-                      : "MJPEG Fallback"}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-[var(--accent-lime)]">
-                  Boxes: #10B981 · IDs: #A3E635
+        <div className="flex items-center gap-2">
+          <Button
+            variant={streamMode === "ws" ? "primary" : "outline"}
+            size="sm"
+            onClick={() => setStreamMode("ws")}
+          >
+            WebSocket
+          </Button>
+          <Button
+            variant={streamMode === "mjpeg" ? "primary" : "outline"}
+            size="sm"
+            onClick={() => setStreamMode("mjpeg")}
+          >
+            MJPEG
+          </Button>
+          <Button
+            variant={selectedSource.state === "connected" ? "secondary" : "primary"}
+            size="sm"
+            disabled={busySourceId === selectedSource.id}
+            onClick={() => handleToggleRun(selectedSource)}
+          >
+            {selectedSource.state === "connected" ? (
+              <>
+                <Square className="size-3" /> Stop Feed
+              </>
+            ) : (
+              <>
+                <Play className="size-3" /> Start Feed
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left 8 Columns: Live Video Canvas + VLM Scene Narration */}
+        <div className="space-y-4 lg:col-span-8">
+          <Card className="overflow-hidden p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Badge tone={selectedSource.state === "connected" ? "emerald" : "surface"}>
+                  <Radio className="size-3" />
+                  {selectedSource.state.toUpperCase()}
+                </Badge>
+                <span className="font-mono text-xs font-medium text-[var(--text-primary)]">
+                  {selectedSource.name}
+                </span>
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                  {streamMode === "ws"
+                    ? wsConnected
+                      ? "WS Binary Live"
+                      : "WS Idle"
+                    : "MJPEG Fallback"}
                 </span>
               </div>
-
-              <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-                {selectedSource.state !== "connected" ? (
-                  <div className="px-6 text-center">
-                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                      Source is currently {selectedSource.state}
-                    </p>
-                    <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-                      Click “Start Feed” above to begin real-time capture &amp; detection.
-                    </p>
-                  </div>
-                ) : streamMode === "ws" ? (
-                  <canvas
-                    ref={canvasRef}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                ) : (
-                  <img
-                    src={buildMjpegUrl(selectedSource.id)}
-                    alt={`${selectedSource.name} live stream`}
-                    className="max-h-full max-w-full object-contain"
-                  />
-                )}
-              </div>
-
-              {/* Telemetry strip */}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <MetricTile
-                  label="Capture FPS"
-                  value={(latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)}
-                />
-                <MetricTile
-                  label="Detection FPS"
-                  value={(latestHeader?.detection_fps ?? selectedSource.detection_fps).toFixed(1)}
-                  highlight
-                />
-                <MetricTile
-                  label="Active Tracks"
-                  value={latestHeader?.active_tracks ?? selectedSource.active_tracks}
-                  highlight
-                />
-                <MetricTile
-                  label="Dropped Frames"
-                  value={latestHeader?.dropped_frames ?? selectedSource.dropped_frames}
-                />
-                <MetricTile
-                  label="Frame #"
-                  value={latestHeader?.frame_id ?? "—"}
-                />
-              </div>
-            </Card>
-
-            {/* AI Scene Description Panel */}
-            <Card className="p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-[var(--accent-lime)]" />
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                    Latest AI Scene Narration
-                  </h2>
-                </div>
-                <AIDisclaimerBadge
-                  text={
-                    latestDescription?.disclaimer ??
-                    "AI-generated description; may be inaccurate."
-                  }
-                />
-              </div>
-
-              {latestDescription ? (
-                <div className="mt-3 space-y-3">
-                  <p className="text-sm leading-relaxed text-[var(--text-primary)]">
-                    {latestDescription.summary}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
-                    <Badge tone="surface">
-                      {latestDescription.provider} / {latestDescription.model}
-                    </Badge>
-                    <Badge tone="lime">
-                      {formatDescriptionAge(latestDescription.timestamp_ms, nowMs)}
-                    </Badge>
-                    <span>Latency: {latestDescription.latency_ms} ms</span>
-                    <span>·</span>
-                    <span>{new Date(latestDescription.timestamp_ms).toLocaleTimeString()}</span>
-                  </div>
-
-                  {descriptions.length > 1 && (
-                    <div className="border-t border-[var(--border-subtle)] pt-3">
-                      <div className="mb-2 font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
-                        Recent Scene Notes
-                      </div>
-                      <div className="space-y-1.5">
-                        {descriptions.slice(1, 4).map((desc) => (
-                          <div
-                            key={desc.id}
-                            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-2 text-xs text-[var(--text-secondary)]"
-                          >
-                            <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                              <span className="text-[var(--accent-lime)]">
-                                {formatDescriptionAge(desc.timestamp_ms, nowMs)}
-                              </span>
-                              <span>·</span>
-                              <span>{desc.latency_ms} ms</span>
-                              <span>·</span>
-                              <span>{new Date(desc.timestamp_ms).toLocaleTimeString()}</span>
-                            </div>
-                            <p className="text-[var(--text-primary)]">{desc.summary}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="mt-3 font-mono text-xs text-[var(--text-secondary)]">
-                  Waiting for the VLM worker to narrate the active frame (non-blocking every ~2s).
-                </p>
-              )}
-            </Card>
-          </div>
-
-          {/* Right 4 Columns: Real-Time Event Timeline */}
-          <Card className="flex flex-col p-4 lg:col-span-4">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
-              <div className="flex items-center gap-2">
-                <Activity className="size-4 text-[var(--accent-primary)]" />
-                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                  Live Event Timeline
-                </h2>
-              </div>
-              <Badge tone="outline">{events.length} events</Badge>
+              <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                Boxes: #10B981 · Labels: #ECFDF5
+              </span>
             </div>
 
-            <div className="sidebar-scrollbar mt-3 max-h-[620px] flex-1 space-y-2 overflow-y-auto pr-1">
-              {events.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center font-mono text-xs text-[var(--text-secondary)]">
-                  No events recorded for this source yet. Start the feed to capture track transitions and module alerts.
+            <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+              {selectedSource.state !== "connected" ? (
+                <div className="px-6 text-center">
+                  <p className="text-sm font-medium text-[var(--text-primary)]">
+                    Source is currently {selectedSource.state}
+                  </p>
+                  <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+                    Click “Start Feed” above to begin real-time capture &amp; detection.
+                  </p>
                 </div>
+              ) : streamMode === "ws" ? (
+                <canvas ref={canvasRef} className="max-h-full max-w-full object-contain" />
               ) : (
-                events.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-2.5 transition-colors hover:border-[var(--accent-primary)]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
-                        {ev.event_type}
-                      </Badge>
-                      <span className="font-mono text-[10px] text-[var(--text-secondary)]">
-                        {new Date(ev.timestamp_ms).toLocaleTimeString()}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs font-medium text-[var(--text-primary)]">
-                      {ev.label}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[var(--text-secondary)]">
-                      <span>
-                        {ev.module_id} · conf {(ev.confidence * 100).toFixed(0)}%
-                      </span>
-                      {ev.track_id !== null && (
-                        <span className="text-[var(--accent-lime)]">#{ev.track_id}</span>
-                      )}
-                    </div>
-                    {ev.evidence_url && (
-                      <img
-                        src={ev.evidence_url}
-                        alt={ev.label}
-                        className="mt-2 h-24 w-full rounded-md border border-[var(--border-subtle)] object-cover"
-                        loading="lazy"
-                      />
-                    )}
-                  </div>
-                ))
+                <img
+                  src={buildMjpegUrl(selectedSource.id)}
+                  alt={`${selectedSource.name} live stream`}
+                  className="max-h-full max-w-full object-contain"
+                />
               )}
+            </div>
+
+            {/* Telemetry strip */}
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <MetricTile
+                label="Capture FPS"
+                value={(latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)}
+              />
+              <MetricTile
+                label="Detection FPS"
+                value={(latestHeader?.detection_fps ?? selectedSource.detection_fps).toFixed(1)}
+                highlight
+              />
+              <MetricTile
+                label="Active Tracks"
+                value={latestHeader?.active_tracks ?? selectedSource.active_tracks}
+                highlight
+              />
+              <MetricTile
+                label="Dropped Frames"
+                value={latestHeader?.dropped_frames ?? selectedSource.dropped_frames}
+              />
+              <MetricTile label="Frame #" value={latestHeader?.frame_id ?? "—"} />
             </div>
           </Card>
+
+          {/* AI Scene Description Panel */}
+          <Card className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-[var(--accent-primary)]" />
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Latest AI Scene Narration
+                </h2>
+              </div>
+              <AIDisclaimerBadge
+                text={
+                  latestDescription?.disclaimer ??
+                  "AI-generated description; may be inaccurate."
+                }
+              />
+            </div>
+
+            {latestDescription ? (
+              <div className="mt-3 space-y-3">
+                <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+                  {latestDescription.summary}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                  <Badge tone="surface">
+                    {latestDescription.provider} / {latestDescription.model}
+                  </Badge>
+                  <Badge tone="emerald">
+                    {formatDescriptionAge(latestDescription.timestamp_ms, nowMs)}
+                  </Badge>
+                  <span>Latency: {latestDescription.latency_ms} ms</span>
+                  <span>·</span>
+                  <span>{new Date(latestDescription.timestamp_ms).toLocaleTimeString()}</span>
+                </div>
+
+                {descriptions.length > 1 && (
+                  <div className="border-t border-[var(--border-subtle)] pt-3">
+                    <div className="mb-2 font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+                      Recent Scene Notes
+                    </div>
+                    <div className="space-y-1.5">
+                      {descriptions.slice(1, 4).map((desc) => (
+                        <div
+                          key={desc.id}
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]"
+                        >
+                          <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                            <span className="text-[var(--accent-bright)]">
+                              {formatDescriptionAge(desc.timestamp_ms, nowMs)}
+                            </span>
+                            <span>·</span>
+                            <span>{desc.latency_ms} ms</span>
+                            <span>·</span>
+                            <span>{new Date(desc.timestamp_ms).toLocaleTimeString()}</span>
+                          </div>
+                          <p className="text-[var(--text-primary)]">{desc.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 font-mono text-xs text-[var(--text-secondary)]">
+                Waiting for the AI worker to describe the active scene.
+              </p>
+            )}
+          </Card>
         </div>
-      )}
+
+        {/* Right 4 Columns: Real-Time Event Timeline */}
+        <Card className="flex flex-col p-4 lg:col-span-4">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+            <div className="flex items-center gap-2">
+              <Activity className="size-4 text-[var(--accent-primary)]" />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                Live Event Timeline
+              </h2>
+            </div>
+            <Badge tone="outline">{events.length} events</Badge>
+          </div>
+
+          <div className="sidebar-scrollbar mt-3 max-h-[620px] flex-1 space-y-2 overflow-y-auto pr-1">
+            {events.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center font-mono text-xs text-[var(--text-secondary)]">
+                No events recorded for this source yet. Start the feed to capture track transitions.
+              </div>
+            ) : (
+              events.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/60 p-2.5 transition-colors hover:border-[var(--accent-primary)]/50"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
+                      {ev.event_type}
+                    </Badge>
+                    <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                      {new Date(ev.timestamp_ms).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs font-medium text-[var(--text-primary)]">
+                    {ev.label}
+                  </p>
+                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[var(--text-secondary)]">
+                    <span>
+                      {ev.module_id} · conf {(ev.confidence * 100).toFixed(0)}%
+                    </span>
+                    {ev.track_id !== null && (
+                      <span className="text-[var(--accent-bright)]">#{ev.track_id}</span>
+                    )}
+                  </div>
+                  {ev.evidence_url && (
+                    <img
+                      src={ev.evidence_url}
+                      alt={ev.label}
+                      className="mt-2 h-24 w-full rounded-md border border-[var(--border-subtle)] object-cover"
+                      loading="lazy"
+                    />
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 };
