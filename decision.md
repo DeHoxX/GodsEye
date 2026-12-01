@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 76 — UI rebuild, step 3: Measure computed CSS differences against Arch-Nemesis
+- **What:** Measured real `getComputedStyle()` metrics side by side between Arch-Nemesis (`http://localhost:3000`) and current GodsEyE (`http://127.0.0.1:5173`) and recorded the full comparison table in `data\test_outputs\ui_rebuild\step3_compare.txt`.
+- **How:** Ran Playwright `compare_styles.py --stage before` across desktop home (`/`), `/estimator`, and `/sources`, comparing sidebar default state, sidebar width/background/border/item height/font, page background/grid, hero and inner `h1` fonts, card background/border/radius/shadow, button styling, gaps, and keyframe animations. Key measured gaps: desktop sidebar default open vs Arch-Nemesis collapsed (`False` vs `True`), sidebar item height (`32px` vs `28px`), hero `h1` size/weight (`30px/700` vs `60px/600`), inner `h1` size (`30px` vs `24px`), card elevation shadow (`none` vs subtle `shadow-sm`) and heavy emerald border/slab surface (`0.22` alpha `#0F3320`) vs subtle card elevation (`#0A2418` + `0.10-0.12` alpha hairline), and sticky top header bar vs fixed `top-3` floating controls.
+- **Why:** Ground the visual rebuild in objective DOM measurements so step 4 fixes exact layout, typography, border, spacing, and animation parity while switching all accents to green.
+
 ### Entry 75 — UI rebuild, step 2: Capture current GodsEyE UI before rebuilding
 - **What:** Captured baseline screenshots (1440x900) of every existing GodsEyE page and shell state under `data\test_outputs\ui_rebuild\godseye_before\`.
 - **How:** Started GodsEyE backend (`uvicorn` on 127.0.0.1:8000 with isolated `ui_test.db` and `GODSEYE_VLM_PROVIDER=claude`) and Vite dev server (`127.0.0.1:5173`), then captured 7 screenshots via Playwright (`before_home.png`, `before_sources.png`, `before_modules.png`, `before_events.png`, `before_triggers.png`, `before_settings.png`, `before_home_collapsed.png`). Fixed test env `GODSEYE_VLM_INTERVAL_SEC` from 3600 to 60 so `GET /api/settings` validation (`<= 60`) returned HTTP 200.
