@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 80 — UI rebuild, step 7: Final server cleanup, port verification, and test suite pass
+- **What:** Verified all temporary dev/backend servers were stopped cleanly, checked open ports (`3000`, `5173`, `8000`, `8554`, `8888`), and ran the full backend `pytest`, TypeScript `tsc --noEmit`, and Vite production build checks (`step7_final_checks.txt`).
+- **How:** Cancelled all background daemon tasks (`uvicorn`, `vite`, and `next dev`), confirmed `step7_ports.txt` is empty via `Get-NetTCPConnection`, and ran full `pytest` (47 passed), `npx tsc --noEmit`, and `npm run build` (`vite build`) after final edits, then verified git status/commits before pushing to `origin main`.
+- **Why:** Leave the workspace clean with zero orphaned background listeners and verified passing checks across backend and rebuilt frontend.
+
 ### Entry 79 — UI rebuild, step 6: Verify rebuilt UI, contrast, routes, and webcam flow
 - **What:** Verified the rebuilt UI visually and programmatically (`data\test_outputs\ui_rebuild\godseye_after\`, `side_by_side\`, `step6_compare.txt`, and `step6_verify.txt`) with Arch-Nemesis and GodsEyE running side by side.
 - **How:** Captured rebuilt screenshots for `/`, expanded sidebar, `/sources`, `/events`, `/settings`, and active `"Start webcam"` flow, generated 5 Arch-Nemesis | GodsEyE comparison images, re-ran `compare_styles.py --stage after` (confirming parity on sidebar default collapsed state, `256px` width, `28px` item height, `60px/600` hero `h1`, `24px/700` inner `h1`, `14px` card radius, `shadow-card`, `32px` button geometry, and `studioFadeUp` animation), verified 0 console/page errors, verified fresh DB has 0 sources, verified `/modules` and `/triggers` render neither page, verified `"Start webcam"` opens `kind="webcam"` `uri="0"` cleanly at `640x480` (`10.09` cap FPS, `10.73` det FPS), confirmed 0 forbidden orange/neutral colors in active source, and computed WCAG 2.1 contrast across all 10 palette pairs (minimum `7.21:1`). Also adjusted inner-page top padding (`pt-14`) and `Card`/`Sidebar` selectors so the fixed top-right status pill clears header controls cleanly.
