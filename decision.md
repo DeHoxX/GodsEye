@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 100 — Polish 4, step 3: Inspect available run180 thumbnails and report missing 198-214s frames
+- **What:** Searched `data/test_outputs/detect_trace/` and `data/thumbnails/` for original video or frames covering `198-214 s` and `27.6-35.2 s` of `detections_run180.csv`, rendered CSV person boxes (`1, 4`) onto the `6` surviving thumbnails in `data/thumbnails/` (`data/test_outputs/polish4/step3_images/`), visually inspected all `6` images, and documented the `NOT DONE` gap for `200-214 s` (`step3_analysis.txt`, no code change).
+- **How:**
+  - Verified no original video exists in `detect_trace/` (`Video files: []`) and no frames exist at `198, 200, 202, 205, 208, 210, 212, 214 s` (`NOT DONE`; a new recording run is needed for tracks `43-46, 42, 51`).
+  - Visually inspected surviving event/description thumbnails: `fid_421_event.jpg` (`27.72 s`) proves **(2) duplicate tracks** (`person #1` and `person #4` both sit on the same single seated person with raised arms); `fid_433_event.jpg`, `fid_443_desc.jpg`, `fid_495_desc.jpg`, and `fid_579_event.jpg` (`28.52-38.25 s`) show only that same 1 person under `#1`; `fid_3002_event.jpg` (`199.61 s`) proves **(4) someone leaving the frame** (empty chair detected as `chair #42` with purple clothing exiting the right border right after `track 1` ended at `198.47 s`).
+  - Verdict: **(2) duplicate tracks** and **(4) someone leaving the frame** are directly observed in saved frames, alongside inferred **(1) ID switches** during the un-saved `211.9-214.3 s` re-entry sequence (`NOT DONE` visually); **(3) real different people** is ruled out.
+- **Why:** Ground track-ID root causes in actual saved pixels without running unrequested webcam recordings.
+
 ### Entry 99 — Polish 4, step 2: Prove real RTSP password enforcement against authenticated MediaMTX
 - **What:** Verified against authenticated MediaMTX (`cam` / `TestPass123`, FFmpeg publisher from `data/sample_videos/test.mp4`) that wrong password `(a)` never reaches `connected` over `25 s`, while correct credentials reach `state=connected` cleanly (`data/test_outputs/polish4/step2_auth_proof.txt`, `STEP2_RUN_EXIT=0`).
 - **How:**
