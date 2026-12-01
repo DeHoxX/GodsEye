@@ -202,8 +202,8 @@ def test_event_engine_same_id_returns_after_3_5s_gap() -> None:
     ]
 
 
-def test_event_engine_box_moved_half_width_during_gap() -> None:
-    """Case 3: New track_id=2 after 1.5s gap with box shifted half-width (IoU=0.333 < 0.5)."""
+def test_event_engine_new_track_id_half_width_shift_limitation() -> None:
+    """Case 3 (known limitation): New track_id=2 after 1.5s gap with half-width box shift (IoU=0.333 < 0.5)."""
     bbox1 = (100, 100, 200, 300)  # width=100
     bbox_half_shifted = (150, 100, 250, 300)  # shifted 50px = half width -> IoU=0.333 < 0.5
     # Phase 1: track 1 for 5 frames (t=0.0..0.4s), Phase 2: 15 empty frames (t=0.5..1.9s),
@@ -219,6 +219,15 @@ def test_event_engine_box_moved_half_width_during_gap() -> None:
         "left",           # track 1 expires at t=3.4s (3.0s after t=0.4s)
         "count_changed",  # 2 -> 1
     ]
+
+
+def test_event_engine_same_track_id_half_width_shift_after_gap() -> None:
+    """Case 3b: Same track_id=1 returns after 1.5s gap moved half-width; no left or extra entered."""
+    bbox1 = (100, 100, 200, 300)
+    bbox_half_shifted = (150, 100, 250, 300)
+    events = _run_sequence([(5, 1, bbox1), (15, None, None), (35, 1, bbox_half_shifted)], fps=10.0)
+    print("CASE3B_EVENTS:", events)
+    assert [e[1] for e in events] == ["entered", "count_changed"]
 
 
 def test_event_engine_gap_under_3s_followed_by_3_confirm_frames() -> None:

@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 92 — Polish 2, step 5: Verify EventEngine track continuity and replay 180s trace across grace periods
+- **What:** Renamed `test_event_engine_box_moved_half_width_during_gap` to `test_event_engine_new_track_id_half_width_shift_limitation` in `backend/tests/test_step6_polish.py`, added `test_event_engine_same_track_id_half_width_shift_after_gap`, replayed `data/test_outputs/detect_trace/detections_run180.csv` across `disappear_grace_sec = 3.0, 5.0, 8.0` (`step5_grace_table.txt`, `step5_grace_summary.txt`), and left `backend/app/events/engine.py` untouched ("no behaviour change").
+- **How:**
+  - Verified `backend/tests/test_step6_polish.py` (`6 passed in 0.61s`, `STEP5_TEST_EXIT=0` in `step5_tests.txt`): when ByteTrack retains `track_id=1` after a `1.5 s` gap with a half-width box shift, `EventEngine` emits only `["entered", "count_changed"]` (no `left` or duplicate `entered`), while a new `track_id=2` with `IoU=0.333 < 0.50` documents the known re-association threshold limit.
+  - Replayed all `3132` frames of `detections_run180.csv`: `chair` dropped from `(6 entered, 5 left)` at `3.0 s` to `(5, 4)` at `5.0 s` and `(4, 3)` at `8.0 s`; `person` changed from `(5, 5)` at `3.0 s` to `(5, 4)` at `5.0 s` and `(5, 3)` at `8.0 s`; `cat` stayed `(1, 0)`. `5.0 s` removes the spurious `chair #2/#3` re-entry pair around `+20-21 s` while still recording `person #1/#4/#43/#44` leaving, whereas `8.0 s` misses two late `person` departures (`#44`, `#46`) near EOF and adds 8 s lag.
+  - Full checks: `60 passed in 91.55s`, `tsc --noEmit` & `vite build` exit `0` (`step5_verify_checks.txt`).
+- **Why:** Keep `EventEngine` continuity tests accurate without masking ByteTrack ID-switch limitations, and measure offline grace-period tradeoffs empirically before changing defaults.
+
 ### Entry 91 — Polish 2, step 4: Classify layout diffs, align real geometry with Arch-Nemesis, and re-capture side-by-side images
 - **What:** Root-caused the `NOT FOUND` sidebar selector on 4/5 pairs (`step4_sidebar_reason.txt`), classified all 22 `GT2:` rows from `polish/step2_layout_after.txt` (`step4_classification.txt`), fixed all `REAL` layout mismatches across `Sidebar.tsx`, `LiveMonitorPage.tsx`, `SourcesPage.tsx`, `EventsSearchPage.tsx`, and `SettingsPage.tsx`, re-ran `compare_layout_v2.py` across all 5 pairs (`step4_layout_after.txt`), and visually inspected the 5 fresh side-by-side PNGs (`step4_visual_notes.txt`).
 - **How:**
