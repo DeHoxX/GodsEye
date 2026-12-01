@@ -454,7 +454,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
             </Button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             <select
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}
@@ -475,18 +475,6 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               placeholder="Event type..."
               className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
             />
-
-            <select
-              value={moduleId}
-              onChange={(e) => setModuleId(e.target.value)}
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono text-xs text-[var(--text-primary)]"
-            >
-              <option value="">All Modules</option>
-              <option value="core.event_engine">core.event_engine</option>
-              <option value="person_counter">person_counter</option>
-              <option value="loitering">loitering</option>
-              <option value="zone_intrusion">zone_intrusion</option>
-            </select>
 
             <input
               type="number"

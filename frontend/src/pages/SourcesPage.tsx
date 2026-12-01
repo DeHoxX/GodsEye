@@ -35,31 +35,66 @@ interface SourcesPageProps {
   health: HealthInfo | null;
 }
 
+type UiSourceMode = "webcam" | "rtsp" | "web" | "file";
+
+function toBackendKind(mode: UiSourceMode): SourceKind {
+  return mode === "web" ? "rtsp" : mode;
+}
+
+function inferModeFromSource(src: SourceItem): UiSourceMode {
+  if (src.kind === "rtsp" && /^https?:\/\//i.test(src.uri)) {
+    return "web";
+  }
+  return src.kind;
+}
+
 export const SourcesPage: React.FC<SourcesPageProps> = ({
   sources,
   onSourcesUpdated,
   onSelectSource,
   onNavigate,
-  health,
 }) => {
-  const [name, setName] = useState("Camera 1");
-  const [kind, setKind] = useState<SourceKind>("file");
-  const [uri, setUri] = useState("data/sample_videos/test.mp4");
+  const [name, setName] = useState("Webcam");
+  const [sourceMode, setSourceMode] = useState<UiSourceMode>("webcam");
+  const [uri, setUri] = useState("0");
   const [frameSkip, setFrameSkip] = useState(1);
   const [targetFps, setTargetFps] = useState<string>("");
-  const [loopFile, setLoopFile] = useState(true);
+  const [loopFile, setLoopFile] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
-    setName("Camera 1");
-    setKind("file");
-    setUri("data/sample_videos/test.mp4");
+    setName("Webcam");
+    setSourceMode("webcam");
+    setUri("0");
     setFrameSkip(1);
     setTargetFps("");
-    setLoopFile(true);
+    setLoopFile(false);
+  };
+
+  const handleModeChange = (next: UiSourceMode) => {
+    setSourceMode(next);
+    if (next === "webcam") {
+      if (!editingId && (name === "IP Camera" || name === "Web Stream" || name === "Video File")) {
+        setName("Webcam");
+      }
+      setUri("0");
+      setLoopFile(false);
+    } else if (next === "rtsp") {
+      if (!editingId && name === "Webcam") setName("IP Camera");
+      setUri("rtsp://user:password@192.168.1.10:554/stream1");
+      setLoopFile(false);
+    } else if (next === "web") {
+      if (!editingId && name === "Webcam") setName("Web Stream");
+      setUri("https://");
+      setLoopFile(false);
+    } else {
+      if (!editingId && name === "Webcam") setName("Video File");
+      setUri("");
+      setLoopFile(true);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -67,14 +102,15 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
     setError(null);
     setBusy(true);
     try {
+      const backendKind = toBackendKind(sourceMode);
       const payload: SourceCreatePayload = {
         name: name.trim(),
-        kind,
+        kind: backendKind,
         uri: uri.trim(),
         enabled: true,
         frame_skip: Number(frameSkip) || 1,
         target_fps: targetFps.trim() ? Number(targetFps) : null,
-        loop_file: loopFile,
+        loop_file: backendKind === "file" ? loopFile : false,
       };
       if (editingId) {
         await updateSource(editingId, payload);
@@ -94,7 +130,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
   const handleEdit = (src: SourceItem) => {
     setEditingId(src.id);
     setName(src.name);
-    setKind(src.kind);
+    setSourceMode(inferModeFromSource(src));
     setUri(src.uri);
     setFrameSkip(src.frame_skip);
     setTargetFps(src.target_fps ? String(src.target_fps) : "");
@@ -133,6 +169,24 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
     }
   };
 
+  const uriLabel =
+    sourceMode === "webcam"
+      ? "Camera Index"
+      : sourceMode === "rtsp"
+        ? "IP camera / RTSP URL"
+        : sourceMode === "web"
+          ? "Web stream URL"
+          : "Video file path";
+
+  const uriPlaceholder =
+    sourceMode === "webcam"
+      ? "0"
+      : sourceMode === "rtsp"
+        ? "rtsp://user:password@192.168.1.10:554/stream1"
+        : sourceMode === "web"
+          ? "https://example.com/live/stream.m3u8"
+          : "C:\\Videos\\camera-clip.mp4";
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 md:py-10">
       <div className="flex items-center justify-between gap-3">
@@ -159,7 +213,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           Video Sources
         </h1>
         <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-          Manage webcams, RTSP cameras, and local playback streams. Passwords stay masked in all views.
+          Connect a webcam, video file, IP camera / RTSP feed, or web stream URL. Passwords stay masked in all views.
         </p>
       </div>
 
@@ -170,7 +224,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
         <Card className="p-5 lg:col-span-5">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-              {editingId ? "Edit Source" : "Connect New Video Source"}
+              {editingId ? "Edit Source" : "Connect Video Source"}
             </h2>
             {editingId && (
               <Button variant="ghost" size="sm" onClick={resetForm}>
@@ -189,29 +243,24 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
-                  Kind
+                  Source Type
                 </label>
                 <select
-                  value={kind}
-                  onChange={(e) => {
-                    const next = e.target.value as SourceKind;
-                    setKind(next);
-                    if (next === "webcam") setUri("0");
-                    else if (next === "rtsp") setUri("rtsp://user:password@192.168.1.10:554/stream1");
-                    else setUri(health?.extra?.sample_test_video_path || "data/sample_videos/test.mp4");
-                  }}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                  value={sourceMode}
+                  onChange={(e) => handleModeChange(e.target.value as UiSourceMode)}
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 >
-                  <option value="file">Video File</option>
-                  <option value="rtsp">RTSP / IP Camera</option>
-                  <option value="webcam">Local Webcam</option>
+                  <option value="webcam">Local webcam</option>
+                  <option value="rtsp">IP camera / RTSP</option>
+                  <option value="web">Web stream URL</option>
+                  <option value="file">Video file</option>
                 </select>
               </div>
 
@@ -225,22 +274,22 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   max={30}
                   value={frameSkip}
                   onChange={(e) => setFrameSkip(Number(e.target.value))}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
               <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
-                {kind === "webcam" ? "Device Index" : kind === "rtsp" ? "RTSP URL" : "File Path"}
+                {uriLabel}
               </label>
               <input
-                type={kind === "rtsp" && !editingId ? "text" : "text"}
+                type="text"
                 required
                 value={uri}
                 onChange={(e) => setUri(e.target.value)}
-                placeholder={kind === "rtsp" ? "rtsp://user:pass@host:554/stream" : "data/sample_videos/test.mp4"}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                placeholder={uriPlaceholder}
+                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
 
@@ -257,18 +306,20 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   value={targetFps}
                   onChange={(e) => setTargetFps(e.target.value)}
                   placeholder="Native"
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
               </div>
-              <label className="mt-5 flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={loopFile}
-                  onChange={(e) => setLoopFile(e.target.checked)}
-                  className="size-4 accent-[var(--accent-primary)]"
-                />
-                Loop video file
-              </label>
+              {sourceMode === "file" && (
+                <label className="mt-5 flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={loopFile}
+                    onChange={(e) => setLoopFile(e.target.checked)}
+                    className="size-4 accent-[var(--accent-primary)]"
+                  />
+                  Loop video file
+                </label>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2 pt-2">
@@ -276,20 +327,6 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 <Plus className="size-3.5" />
                 {editingId ? "Save Changes" : "Create Source"}
               </Button>
-              {health?.extra?.sample_test_video_path && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setKind("file");
-                    setName("Sample Room Feed");
-                    setUri(String(health.extra.sample_test_video_path));
-                    setLoopFile(true);
-                  }}
-                >
-                  Fill Sample Video
-                </Button>
-              )}
             </div>
           </form>
         </Card>
@@ -300,7 +337,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
             <EmptyStateCard
               icon={<Camera className="size-5" />}
               title="No sources registered"
-              description="Use the form on the left to add a video file, webcam, or RTSP stream."
+              description="Use the form on the left to connect your webcam, video file, IP camera / RTSP feed, or web stream URL."
             />
           ) : (
             sources.map((src) => {

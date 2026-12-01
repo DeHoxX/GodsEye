@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
   Activity,
-  Bell,
-  Boxes,
   Camera,
   PanelLeftClose,
   Search,
@@ -13,13 +11,7 @@ import {
 import type { SourceItem } from "../../types/api";
 import { BrandMark } from "../ui/BrandMark";
 
-export type NavRoute =
-  | "/"
-  | "/sources"
-  | "/modules"
-  | "/events"
-  | "/triggers"
-  | "/settings";
+export type NavRoute = "/" | "/sources" | "/events" | "/settings";
 
 export const NAV_ITEMS: Array<{
   route: NavRoute;
@@ -27,10 +19,8 @@ export const NAV_ITEMS: Array<{
   icon: React.FC<{ className?: string }>;
 }> = [
   { route: "/", label: "Live Monitor", icon: Activity },
+  { route: "/events", label: "Events", icon: Search },
   { route: "/sources", label: "Sources", icon: Camera },
-  { route: "/modules", label: "Modules", icon: Boxes },
-  { route: "/events", label: "Events & Search", icon: Search },
-  { route: "/triggers", label: "Triggers", icon: Bell },
   { route: "/settings", label: "Settings", icon: Settings },
 ];
 

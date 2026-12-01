@@ -59,13 +59,19 @@ export function formatDescriptionAge(timestampMs: number, nowMs: number): string
   return `${diffHr} h ago`;
 }
 
+function formatWebcamError(raw: string): string {
+  if (/webcam|camera|index|open/i.test(raw)) {
+    return `${raw}. If your camera is connected, check Windows Camera Privacy Settings (Settings → Privacy & security → Camera → Let desktop apps access your camera) or choose another camera index on the Sources page.`;
+  }
+  return raw;
+}
+
 export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   sources,
   selectedSourceId,
   onSelectSource,
   onSourcesUpdated,
   onNavigate,
-  health,
 }) => {
   const [error, setError] = useState<string | null>(null);
   const [busySourceId, setBusySourceId] = useState<string | null>(null);
@@ -83,9 +89,14 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
     return () => window.clearInterval(id);
   }, []);
 
+  const existingWebcam = useMemo(
+    () => sources.find((s) => s.kind === "webcam") ?? null,
+    [sources],
+  );
+
   const selectedSource = useMemo(
-    () => sources.find((s) => s.id === selectedSourceId) ?? sources[0] ?? null,
-    [sources, selectedSourceId],
+    () => sources.find((s) => s.id === selectedSourceId) ?? existingWebcam ?? sources[0] ?? null,
+    [sources, selectedSourceId, existingWebcam],
   );
 
   // Load recent persisted events & descriptions when selected source changes
@@ -204,25 +215,38 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
     };
   }, [selectedSource?.id, selectedSource?.state, streamMode]);
 
-  const handleQuickStartSample = async () => {
+  const handleStartOrToggleWebcam = async () => {
     setError(null);
-    setBusySourceId("__sample__");
+    setBusySourceId("__webcam__");
     try {
-      const samplePath =
-        health?.extra?.sample_test_video_path || "data/sample_videos/test.mp4";
-      const created = await createSource({
-        name: "Lobby Sample Feed",
-        kind: "file",
-        uri: samplePath,
-        enabled: true,
-        frame_skip: 1,
-        loop_file: true,
-      });
-      await startSource(created.id);
-      onSelectSource(created.id);
+      if (existingWebcam) {
+        if (existingWebcam.state === "connected") {
+          await stopSource(existingWebcam.id);
+        } else {
+          const started = await startSource(existingWebcam.id);
+          if (started.last_error) {
+            setError(formatWebcamError(started.last_error));
+          }
+          onSelectSource(existingWebcam.id);
+        }
+      } else {
+        const created = await createSource({
+          name: "Webcam",
+          kind: "webcam",
+          uri: "0",
+          enabled: true,
+          frame_skip: 1,
+          loop_file: false,
+        });
+        onSelectSource(created.id);
+        if (created.last_error) {
+          setError(formatWebcamError(created.last_error));
+        }
+      }
       await onSourcesUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start sample feed");
+      const msg = err instanceof Error ? err.message : "Could not open webcam (camera 0)";
+      setError(formatWebcamError(msg));
     } finally {
       setBusySourceId(null);
     }
@@ -235,11 +259,15 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
       if (src.state === "connected") {
         await stopSource(src.id);
       } else {
-        await startSource(src.id);
+        const started = await startSource(src.id);
+        if (started.last_error && src.kind === "webcam") {
+          setError(formatWebcamError(started.last_error));
+        }
       }
       await onSourcesUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to toggle source");
+      const msg = err instanceof Error ? err.message : "Failed to toggle source";
+      setError(src.kind === "webcam" ? formatWebcamError(msg) : msg);
     } finally {
       setBusySourceId(null);
     }
@@ -247,7 +275,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
   const latestDescription = descriptions[0] ?? null;
 
-  // Empty Studio Hero matching Arch-Nemesis `/` (`arch_01_home_desktop.png`)
+  // Empty Studio Hero matching Arch-Nemesis `/` (`arch_01_home_desktop.png`), webcam-first
   if (!selectedSource) {
     return (
       <div className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-6 py-12">
@@ -261,7 +289,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </h1>
 
         <p className="mt-4 max-w-lg text-center text-sm text-[var(--text-secondary)]/85 sm:text-base">
-          Real-time object tracking, live AI scene descriptions, and searchable video events.
+          Watch your camera live, spot people and objects in real time, and search what happened.
         </p>
 
         {error && (
@@ -270,31 +298,30 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
           </div>
         )}
 
-        {/* Composer / Quick Launch Card matching Arch-Nemesis composer geometry */}
+        {/* Primary Webcam Launcher Card matching Arch-Nemesis composer geometry */}
         <div className="mt-8 w-full max-w-2xl rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-3 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-3 rounded-lg bg-[var(--bg-canvas)]/75 px-3.5 py-3">
             <Eye className="size-4 shrink-0 text-[var(--accent-primary)]" />
             <span className="text-sm text-[var(--text-secondary)]/85">
-              Connect a camera, RTSP stream, or video file to start live monitoring...
+              Start your webcam in one click, or connect an IP camera or video file.
             </span>
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-            <span className="font-mono text-[11px] text-[var(--text-secondary)]/75">
-              Real-time detection · Local SQLite timeline
-            </span>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => onNavigate("/sources")}>
-                Add Custom Source
-              </Button>
-              <Button
-                onClick={handleQuickStartSample}
-                disabled={busySourceId === "__sample__"}
-              >
-                <Play className="size-3.5" />
-                Load Sample Feed
-              </Button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("/sources")}
+              className="font-mono text-[11px] text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline cursor-pointer"
+            >
+              Add other source
+            </button>
+            <Button
+              onClick={handleStartOrToggleWebcam}
+              disabled={busySourceId === "__webcam__"}
+            >
+              <Camera className="size-3.5" />
+              {busySourceId === "__webcam__" ? "Starting webcam..." : "Start webcam"}
+            </Button>
           </div>
         </div>
 
@@ -302,7 +329,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         <div className="mt-7 flex w-full max-w-2xl items-center gap-3">
           <div className="h-px flex-1 bg-[var(--border-subtle)]" />
           <span className="font-mono text-[10px] tracking-widest text-[var(--text-secondary)]/70 uppercase">
-            EXPLORE WORKSPACE
+            QUICK NAVIGATION
           </span>
           <div className="h-px flex-1 bg-[var(--border-subtle)]" />
         </div>
@@ -310,9 +337,9 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         {/* 3 Starter Shortcut Pills matching Arch-Nemesis */}
         <div className="mt-4 grid w-full max-w-2xl grid-cols-1 gap-2.5 sm:grid-cols-3">
           {[
-            { label: "Manage video sources", route: "/sources" as NavRoute, icon: Camera },
-            { label: "Search & Ask-the-Video", route: "/events" as NavRoute, icon: Search },
-            { label: "AI & runtime settings", route: "/settings" as NavRoute, icon: Settings },
+            { label: "Add camera or video", route: "/sources" as NavRoute, icon: Camera },
+            { label: "Search & ask AI", route: "/events" as NavRoute, icon: Search },
+            { label: "Detection & AI settings", route: "/settings" as NavRoute, icon: Settings },
           ].map(({ label, route, icon: Icon }) => (
             <button
               key={route}
@@ -345,23 +372,32 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             Live Monitor
           </h1>
           <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-            Real-time object detection, live scene descriptions, and event stream.
+            Watch your live camera view, see AI scene notes, and review detected events.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => onNavigate("/events")}>
-            <Search className="size-3.5" />
-            Events &amp; Ask AI
-          </Button>
-          <Button variant="secondary" onClick={() => onNavigate("/sources")}>
+          <Button
+            variant={existingWebcam?.state === "connected" ? "secondary" : "primary"}
+            onClick={handleStartOrToggleWebcam}
+            disabled={busySourceId === "__webcam__"}
+          >
             <Camera className="size-3.5" />
-            Manage Sources
+            {existingWebcam?.state === "connected" ? "Stop webcam" : "Start webcam"}
+          </Button>
+          <Button variant="outline" onClick={() => onNavigate("/sources")}>
+            Add other source
           </Button>
         </div>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
+
+      {selectedSource.kind === "webcam" &&
+        selectedSource.last_error &&
+        !error && (
+          <ErrorBanner message={formatWebcamError(selectedSource.last_error)} />
+        )}
 
       {/* Source Selector Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -452,12 +488,17 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
             <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
               {selectedSource.state !== "connected" ? (
-                <div className="px-6 text-center">
+                <div className="max-w-md px-6 text-center">
                   <p className="text-sm font-medium text-[var(--text-primary)]">
-                    Source is currently {selectedSource.state}
+                    {selectedSource.state === "error"
+                      ? "Could not open camera feed"
+                      : `Source is currently ${selectedSource.state}`}
                   </p>
                   <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
-                    Click “Start Feed” above to begin real-time capture &amp; detection.
+                    {selectedSource.state === "error"
+                      ? selectedSource.last_error ||
+                        "Check camera permissions in Windows Settings → Privacy & security → Camera."
+                      : 'Click "Start Feed" above to begin real-time capture & detection.'}
                   </p>
                 </div>
               ) : streamMode === "ws" ? (

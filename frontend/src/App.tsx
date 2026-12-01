@@ -4,18 +4,14 @@ import { AppShell } from "./components/shell/AppShell";
 import type { NavRoute } from "./components/shell/Sidebar";
 import { EventsSearchPage } from "./pages/EventsSearchPage";
 import { LiveMonitorPage } from "./pages/LiveMonitorPage";
-import { ModulesPage } from "./pages/ModulesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SourcesPage } from "./pages/SourcesPage";
-import { TriggersPage } from "./pages/TriggersPage";
 import type { HealthInfo, SourceItem } from "./types/api";
 
 const VALID_ROUTES = new Set<NavRoute>([
   "/",
   "/sources",
-  "/modules",
   "/events",
-  "/triggers",
   "/settings",
 ]);
 
@@ -121,11 +117,9 @@ export function App() {
           health={health}
         />
       )}
-      {route === "/modules" && <ModulesPage sources={sources} />}
       {route === "/events" && (
         <EventsSearchPage sources={sources} health={health} onNavigate={navigate} />
       )}
-      {route === "/triggers" && <TriggersPage sources={sources} />}
       {route === "/settings" && <SettingsPage onNavigate={navigate} />}
     </AppShell>
   );
