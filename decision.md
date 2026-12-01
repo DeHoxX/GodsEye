@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 102 — Polish 4, step 5: Final verification and clean port/repo state
+- **Context:** Close out Polish 4 after Steps 1–4.
+- **Verification:**
+  - Cleaned stray repo processes (`mediamtx`, `ffmpeg`, `uvicorn`) and checked ports `3000, 5173, 8000, 8554, 8888` (`step5_ports.txt`): `PORT CHECK RAN`, `0 listeners`, `LISTENER_COUNT=0`, `PORT_CHECK_EXIT=0`.
+  - Final backend test suite: `pytest -q` -> `65 passed in 64.96s` (`STEP5_PYTEST_EXIT=0`, `step5_pytest.txt`).
+  - Final frontend checks: `npx tsc --noEmit` (`STEP5_TSC_EXIT=0`, `step5_tsc.txt` empty), `npm run build` (`vite build`, `✓ built in 4.79s`, `STEP5_BUILD_EXIT=0`, `step5_build.txt`).
+  - `backend/.env`, `data/godseye.db`, `data/`, and `reference/` remain untouched and unstaged; all Polish 4 artifacts stored under `data/test_outputs/polish4/`.
+
 ### Entry 101 — Polish 4, step 4: Expose raw webcam driver properties in GET /api/sources and Sources card
 - **Context:** Real webcam runs (`index 0`) show ~10 FPS capture (`last_read_ms` ~95 ms), and prior sessions lacked visibility into raw OpenCV driver properties (FPS, FOURCC pixel format, exposure, auto-exposure).
 - **Changes made:**
