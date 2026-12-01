@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 74 — UI rebuild, step 1: Capture Arch-Nemesis reference UI and inventory pages
+- **What:** Started the read-only Arch-Nemesis web app (`reference\arch-nemesis\apps\web`) locally on port 3000 and captured desktop screenshots (1440x900) of its pages and states under `data\test_outputs\ui_rebuild\arch\`.
+- **How:** Ran `npm run dev -- --port 3000` in `reference\arch-nemesis\apps\web` without altering any reference files, then used headless Chromium Playwright (`capture_arch.py` over `http://localhost:3000`) to capture 10 screenshots (`arch_home_empty_dark.png`, `arch_home_sidebar_open.png`, `arch_home_light.png`, `arch_history_empty.png`, `arch_history_active.png`, `arch_sidebar_active.png`, `arch_estimator.png`, `arch_models.png`, `arch_models_advisor.png`, `arch_admin.png`) alongside existing `reference\screenshots\arch_01..07*.png`, and inspected all 9 app routes (`/`, `/history`, `/models`, `/models/advisor`, `/models/[...repoId]`, `/estimator`, `/design/[id]`, `/admin`, `/admin/designs/[id]/[n]`).
+- **Why:** Establish a real, visually verified reference baseline of Arch-Nemesis's layout, collapsible sidebar (`256px`), typography (`Plus Jakarta Sans` + `JetBrains Mono` + gradient hero display), dot/line studio grid backgrounds, cards, buttons, and spacing before capturing and measuring GodsEyE's current UI.
+
 ### Entry 73 — Sources 2, step 8: Verify cleanup, full pytest suite, tsc, and Vite build
 
 - **What**: Confirmed zero active test processes (`mediamtx`, `ffmpeg`, `uvicorn`, `vite`, test runners) and zero listeners on ports `8000`, `8554`, `8555`, `8556`, and `5173` (`data/test_outputs/sources2/step8_ports.txt`), then verified full backend and frontend suites.
