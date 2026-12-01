@@ -12,7 +12,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from app.capture.base import SourceRuntimeConfig, mask_uri_credentials
+from app.capture.base import SourceRuntimeConfig
 from app.config import settings
 from app.db.database import Database
 from app.db.models import (
@@ -89,7 +89,7 @@ class GodsEyeRepository:
                 cfg.id,
                 cfg.name,
                 cfg.kind,
-                mask_uri_credentials(cfg.uri),
+                cfg.uri,
                 1 if cfg.enabled else 0,
                 cfg.frame_skip,
                 cfg.target_fps,

@@ -4,8 +4,12 @@
 
 - **API (`POST /api/sources`, `backend/app/capture/manager.py`, `base.py`, `db/repositories.py`)**:
   - `file`: local file path (absolute or relative to repo root; must exist on disk). Uses `CAP_PROP_FPS` (or `30.0` if missing/out of range) unless `target_fps` is set; supports `loop_file`.
-  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000`), masks credentials (`scheme://***:***@host/...`) in API responses and SQLite `sources` persistence (`repositories.py:92`), reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), zeros `capture_fps` and `detection_fps` whenever `state != "connected"`, and paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset.
+  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000`), masks credentials (`scheme://***:***@host/...`) in all API responses, reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), zeros `capture_fps` and `detection_fps` whenever `state != "connected"`, and paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset.
   - `webcam`: non-negative integer camera index (e.g., `"0"`), opened via `CAP_DSHOW` on Windows then default backend.
+
+## Credential Storage
+
+Source credentials (for example `rtsp://user:password@host/stream`) are stored unmasked only inside the local SQLite `sources` table (`data/godseye.db`, which is gitignored and stays on disk) so authenticated streams can reconnect when restarted after a backend reboot. Every external surface—including `GET`/`POST`/`PATCH` `/api/sources`, `/api/health`, `/api/events`, WebSocket status payloads, backend logs, UI forms, and exported metadata—always exposes only the masked form (`scheme://***:***@host/...`).
 - **High-Resolution & Streaming Behaviour (`detector.py`, `overlay.py`, `pipeline.py`)**:
   - Frames wider than `max_stream_width` (`1280`) are downscaled once via `cv2.INTER_AREA` before `YOLO.predict` and scaled back to source coordinates (inputs `<= 1280` such as `720p` and `768x432` remain unresized).
   - Overlay drawing and browser JPEG encoding are skipped when zero WS/MJPEG stream consumers are connected (rendered lazily on snapshot or event candidates), and VLM `raw_jpeg` is encoded on demand instead of every frame.

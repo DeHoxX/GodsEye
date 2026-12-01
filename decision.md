@@ -59,6 +59,16 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 94 — Polish 3, step 1: Preserve RTSP credentials locally across restart while masking public outputs
+- **What:** Updated `upsert_source` in `backend/app/db/repositories.py` to store the configured RTSP URI (including local credentials) in SQLite instead of `mask_uri_credentials(cfg.uri)`, added masked connect logging in `backend/app/capture/worker.py`, added `backend/tests/test_polish3_step1.py`, updated `backend/tests/test_step5_db_masking.py`, `backend/tests/test_polish2_step3_rtsp.py`, and `docs/SOURCES.md`, and verified live authenticated MediaMTX restart + 20 s leak audit.
+- **How:**
+  - Fail-before test (`data/test_outputs/polish3/step1_fail.txt`): `test_rtsp_credentials_preserved_across_restart_while_api_masked` failed before the fix (`1 failed in 17.80s`: `assert 'rtsp://***:***@127.0.0.1:8554/x' == 'rtsp://cam:TestPass123@127.0.0.1:8554/x'`).
+  - Pass-after targeted tests (`data/test_outputs/polish3/step1_pass.txt`): `3 passed in 19.24s`, `PASS_EXIT=0`.
+  - Live authenticated MediaMTX (`cam`/`TestPass123`) restart E2E (`step1_mediamtx_e2e.txt`, `E2E_EXIT=0`): created source (`state=stopped`) -> Start (`state=connected`, `capture_fps=17.47`) -> restarted backend (`state=stopped`, `enabled=False`) -> Start again (`state=connected`, `capture_fps=12.39`), all public URIs rendered as `rtsp://***:***@127.0.0.1:49864/x`.
+  - 20 s leak audit (`step1_leak_table.txt`): `TestPass123 count` was `0` across `backend_log` (`***:***` count `2`), `GET /api/sources` (`0` vs `1`), `GET /api/health` (`0` vs `0`), `GET /api/events` (`0` vs `0`), and `Sources page HTML` (`0` vs `1`), while SQLite `-wal` bytes held `3` occurrences locally.
+  - Full checks (`step1_verify_checks.txt`): `62 passed`, `npx tsc --noEmit` & `npm run build` exit `0`.
+- **Why:** Masking credentials in SQLite broke authenticated RTSP reconnects across backend restarts (`401 Unauthorized`). Storing the URI locally in SQLite while masking every API, WebSocket, log, health, event, and UI output restores restart persistence safely.
+
 ### Entry 93 — Polish 2, step 6: Auto-build missing frontend/dist in Playwright test and finalize verification
 - **What:** Updated `backend/tests/test_ui_polish_playwright.py` with `_ensure_frontend_dist` (automatically runs `npm run build` when `frontend/dist` is absent, or skips explicitly via `pytest.skip` when `GODSEYE_SKIP_DIST_BUILD=1` or `npm` is unavailable) plus `test_ensure_frontend_dist_skips_when_missing_and_build_disabled`, verified all three dist states (`step6_dist_test.txt`), confirmed zero open port listeners (`step6_ports.txt`), and ran final verification (`step6_verify_checks.txt`).
 - **How:**

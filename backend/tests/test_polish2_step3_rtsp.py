@@ -79,9 +79,7 @@ def test_active_rtsp_source_masks_credentials_in_api_logs_and_sqlite(
             db_bytes = db_path.read_bytes() if db_path.exists() else b""
             wal_path = Path(f"{db_path}-wal")
             wal_bytes = wal_path.read_bytes() if wal_path.exists() else b""
-            assert secret.encode() not in db_bytes
-            assert secret.encode() not in wal_bytes
-            assert b"***:***" in (db_bytes + wal_bytes)
+            assert uri.encode() in (db_bytes + wal_bytes)
 
             del_resp = client.delete(f"/api/sources/{src_id}")
             assert del_resp.status_code == 204

@@ -13,7 +13,13 @@ from pathlib import Path
 
 import cv2
 
-from app.capture.base import FramePacket, LatestSlot, SourceRuntimeConfig, SourceState
+from app.capture.base import (
+    FramePacket,
+    LatestSlot,
+    SourceRuntimeConfig,
+    SourceState,
+    mask_uri_credentials,
+)
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -182,6 +188,11 @@ class CaptureWorker:
 
             backoff_idx = 0
             self._set_state("connected", None)
+            logger.info(
+                "Source %s connected (%s)",
+                self.config.id,
+                mask_uri_credentials(self.config.uri),
+            )
             frame_interval = (1.0 / target_fps) if target_fps > 0.0 else 0.0
             next_due: float | None = None
             emit_window: deque[float] = deque()
