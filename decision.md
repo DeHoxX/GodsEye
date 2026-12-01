@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 90 — Polish 2, step 3: Verify RTSP credential masking with active running source
+- **What:** Verified credential redaction with an active credentialed RTSP source (`rtsp://cam:***@127.0.0.1:8554/nopath`) running 20 s against a throwaway DB, added regression test `backend/tests/test_polish2_step3_rtsp.py`, and recorded `step3_password_table.txt`.
+- **How:**
+  - Ran `step3_rtsp_probe.py` for 20 s on a free port (`step3_server.log`, `step3_password_table.txt`) and scanned 7 surfaces: `backend_log` (`0` plaintext / `0` masked), `GET /api/sources` (`0` / `1`), `GET /api/health` (`0` / `0`), `GET /api/events` (`0` / `0`), `Sources` page rendered HTML via Playwright (`0` / `1`), SQLite `.db` bytes (`0` / `0`), and SQLite `-wal` bytes (`0` / `1`).
+  - Confirmed `0` plaintext leaks across log, API, HTML, and new WAL SQLite bytes (note: historical rows created in `data/godseye.db` before `upsert_source` added masking in Entry 84 remain in `data/godseye.db`, though `GET /api/sources` masks them on read). Added `backend/tests/test_polish2_step3_rtsp.py` (`1 passed in 8.26s`, `STEP3_TEST_EXIT=0`).
+  - Full checks: `59 passed in 59.62s`, `tsc --noEmit` & `vite build` exit `0` (`step3_verify_checks.txt`).
+- **Why:** Confirm that active RTSP connection attempts, API responses, HTML views, logs, and WAL DB files never expose embedded credentials while preserving automated test coverage.
+
 ### Entry 89 — Polish 2, step 2: Measure real webcam FPS over 60s and verify live canvas output
 - **What:** Executed a 75 s real-webcam telemetry and UI capture run (`15 s` warmup + `60 s` sampling every `5 s`, `12` samples) against a throwaway SQLite DB on free port `59112` (`data/test_outputs/polish2/step2_webcam_run.py`), producing `step2_webcam.csv`, `step2_webcam_live.png`, and `step2_summary.txt`.
 - **How:**
