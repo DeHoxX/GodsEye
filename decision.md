@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 105 — Tracks 1, step 3: Compare CSV replay and test.mp4 after containment rule
+- **What & Why:** Verified that the Step 2 containment rule removes the false `person #4` duplicate pair in `detections_run180.csv` without suppressing any real person in `detections_run180.csv` or `data/sample_videos/test.mp4`.
+- **How:**
+  - Replayed `detections_run180.csv` (`step3_after_events.txt`): `person entered` `5 -> 4`, `person left` `5 -> 4`, `count_changed` `11 -> 9`, `max person count` `3 -> 3`. Only false pair `person #4` entered (`27.72 s`, frame `421`) + left (`38.25 s`, frame `579`) disappeared; all real/non-contained person entries/exits (`#1`, `#43`, `#44`, `#46`) stayed intact.
+  - Re-ran `data/sample_videos/test.mp4` (`loop_file=False`, `30.54 s`) on throwaway DB `step3_testmp4.db` (`step3_testmp4.txt`): `entered=6`, `left=3`, `count_changed=8`, `object_stationary=0`, `max_person_count=3` — matching Step 1b (`entered=6`, `left=3`, `count_changed=8`, `max_person_count=3`) with no real person suppressed.
+
 ### Entry 104 — Tracks 1, step 2: Same-class containment suppression in EventEngine
 - **What & Why:** Duplicate sub-box detections (like `person #4` inside `person #1` in `detections_run180.csv` with IoU `0.40-0.47` but containment `intersection / candidate_area` `0.815-1.0`) created false `entered`, `count_changed`, and `left` events for one person.
 - **How:**
