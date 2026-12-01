@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 103 — Tracks 1, step 1: Baseline EventEngine CSV replay, test.mp4 loop, and class-flip count
+- **What & Why:** Measured baseline `EventEngine` behavior before adding any duplicate-sub-box rule so Step 2 and Step 3 have exact before/after numbers.
+- **How:**
+  - Replayed `data/test_outputs/detect_trace/detections_run180.csv` (3,132 frames) through default `EventEngine()` (`step1_baseline_events.txt`): `entered=5` (`#1`, `#4`, `#43`, `#44`, `#46`), `left=5`, `count_changed=11`, `object_stationary=4`, `max_person_count=3`. Duplicate sub-box `person #4` emitted false `entered #4` at `27.72 s` (`count 1->2`) and `left #4` at `38.25 s` (`count 2->1`).
+  - Ran `data/sample_videos/test.mp4` once (`loop_file=False`, `30.33 s`) on throwaway DB `step1_testmp4.db` (`step1_testmp4_baseline.txt`): `entered=6`, `left=3`, `count_changed=8`, `object_stationary=0`, `max_person_count=3`.
+  - Audited CSV class flips (`step1_class_flips.txt`): `2` of `14` track IDs change classes (`track_id=42` `chair`/`person`/`dog`, `track_id=51` `cat`/`person`). `EventEngine` counts `curr_persons` from stored `TrackStateEntry.class_name` (`engine.py:271-273`), initialized on first sighting (`engine.py:130`) and updated only when `det.confidence >= entry.best_conf` or upgrading to `person` with `det.confidence >= 0.45` (`engine.py:145-151`).
+
 ### Entry 102 — Polish 4, step 5: Final verification and clean port/repo state
 - **Context:** Close out Polish 4 after Steps 1–4.
 - **Verification:**
