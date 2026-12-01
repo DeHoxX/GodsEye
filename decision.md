@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 81 — Polish, step 1: Clean sample sources from real DB and audit routes_health usage
+- **What:** Backed up `data\godseye.db` to `data\godseye.db.bak_polish`, updated `DELETE /api/sources/{source_id}` (`routes_sources.py:70-89`) so persisted SQLite source rows can also be deleted via the API when not loaded into `SourceManager`, deleted the 4 leftover `test.mp4` / `Lobby Sample Feed` rows via `DELETE /api/sources/{id}`, audited `test_video` in `routes_health.py:20`, and saved `docs\SOURCES.md`, `decision.md` entries 66–73, and `git log --oneline -20` under `data\test_outputs\polish\`.
+- **How:** Inspected all 11 source rows in `data\godseye.db` (`step1_sources.txt`), copied `data\godseye.db` (`872448` bytes) to `data\godseye.db.bak_polish`, ran `step1_delete_api.py` against uvicorn (`port 8011`) to delete only the 4 rows (`Camera A (Loiter + Zone)`, `Camera B (No Modules)`, `Batch3Test`, `Lobby Sample Feed`) via HTTP `DELETE /api/sources/{id}` leaving 7 rows (`step1_sources_after.txt`), verified `test_video` at `routes_health.py:20` IS used at `routes_health.py:71-72` to populate `extra["sample_test_video_exists"]` and `extra["sample_test_video_path"]` (left unchanged), and verified `pytest`, `tsc --noEmit`, and `npm run build`.
+- **Why:** Safely remove stale `test.mp4` / `"Lobby Sample Feed"` records from the live database through the API, fix API deletion for persisted-only source rows, and document existing health diagnostics.
+
 ### Entry 80 — UI rebuild, step 7: Final server cleanup, port verification, and test suite pass
 - **What:** Verified all temporary dev/backend servers were stopped cleanly, checked open ports (`3000`, `5173`, `8000`, `8554`, `8888`), and ran the full backend `pytest`, TypeScript `tsc --noEmit`, and Vite production build checks (`step7_final_checks.txt`).
 - **How:** Cancelled all background daemon tasks (`uvicorn`, `vite`, and `next dev`), confirmed `step7_ports.txt` is empty via `Get-NetTCPConnection`, and ran full `pytest` (47 passed), `npx tsc --noEmit`, and `npm run build` (`vite build`) after final edits, then verified git status/commits before pushing to `origin main`.

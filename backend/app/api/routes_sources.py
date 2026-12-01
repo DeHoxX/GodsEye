@@ -69,13 +69,18 @@ async def update_source(
 
 @router.delete("/{source_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_source(source_id: str, request: Request) -> None:
-    """Stop workers and remove a registered source."""
+    """Stop workers and remove a registered or persisted source."""
     manager = request.app.state.source_manager
-    if not manager.delete_source(source_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source not found")
+    removed_in_manager = manager.delete_source(source_id)
     repo = getattr(request.app.state, "repo", None)
+    removed_in_repo = False
     if repo is not None:
-        await repo.delete_source(source_id)
+        persisted = await repo.list_sources()
+        if any(s.id == source_id for s in persisted):
+            await repo.delete_source(source_id)
+            removed_in_repo = True
+    if not removed_in_manager and not removed_in_repo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source not found")
     bus = getattr(request.app.state, "event_bus", None)
     if bus is not None:
         await bus.publish("source_status", {"id": source_id, "source_id": source_id, "state": "deleted"})
