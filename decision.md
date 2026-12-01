@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 84 — Polish, step 4: Add close-other-apps camera guidance and verify webcam states
+- **What:** Updated `formatWebcamError` and the disconnected-feed fallback text in `frontend/src/pages/LiveMonitorPage.tsx`, and verified webcam index `99` error handling, `/api/health` latency under error, and live webcam index `0` streaming via `run_step4.py`.
+- **How:** Added explicit guidance to close other apps using the camera alongside enabling `"Let desktop apps access your camera"` in `Windows Settings > Privacy & security > Camera`. Rebuilt frontend (`tsc -b && vite build`, exit 0). Ran `run_step4.py`: webcam index `99` entered `reconnecting` with the full message (`step4_cam99_error.png`), 5 `/api/health` checks returned in `1.71–24.42 ms` (`ui_navigation_ms=58.31`), and clicking `Start webcam` connected webcam index `0` at `640x480` with live YOLO detections (`step4_cam0_live.png`) before clean teardown.
+- **Why:** Users hitting a busy or permission-blocked camera on Windows need actionable guidance without blocking backend `/api/health` or freezing the UI.
+
 ### Entry 83 — Polish, step 3: Verify rebuilt UI flows with Playwright and add UI regression test
 - **What:** Exercised all 10 live product checks in Chromium Playwright (`run_step3.py`) against a throwaway DB (`step3_test.db`) and added `backend/tests/test_ui_polish_playwright.py`.
 - **How:** Seeded `data/sample_videos/test.mp4`, verified WebSocket live stream canvas pixels (`768x432`, `82703` non-zero samples, `363` green box samples, `capture_fps=12.31`, `detection_fps=13.02`), timeline updates (`30 -> 32` in `3.07 s`), Gemini narration (`AI-generated`, `5 s ago`, `Latency: 2705 ms`), Events & Search `"entered"` filtering (`37/37` cards + `37/37` loaded keyframe thumbnails), grounded Q&A citations (`2` IDs verified in SQLite + click highlight), zero-LLM `"No matching evidence found in the recorded events"`, degraded deterministic fallback (`Generated from recorded events (AI unavailable)` via local 503 stub), RTSP password masking (`***:***`, zero `secretpass`), `yolo_conf` persistence across reload (`0.35 -> 0.4`), and absence/redirect of `/modules` and `/triggers`. Also fixed an unrelated selector bug during test authoring so settings inputs resolve by label.

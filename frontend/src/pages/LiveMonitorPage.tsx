@@ -61,7 +61,7 @@ export function formatDescriptionAge(timestampMs: number, nowMs: number): string
 
 function formatWebcamError(raw: string): string {
   if (/webcam|camera|index|open/i.test(raw)) {
-    return `${raw}. If your camera is connected, check Windows Camera Privacy Settings (Settings → Privacy & security → Camera → Let desktop apps access your camera) or choose another camera index on the Sources page.`;
+    return `${raw}. Close other apps using the camera and enable "Let desktop apps access your camera" in Windows Settings > Privacy & security > Camera, or choose another camera index on the Sources page.`;
   }
   return raw;
 }
@@ -496,8 +496,11 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                   </p>
                   <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
                     {selectedSource.state === "error"
-                      ? selectedSource.last_error ||
-                        "Check camera permissions in Windows Settings → Privacy & security → Camera."
+                      ? selectedSource.last_error
+                        ? selectedSource.kind === "webcam"
+                          ? formatWebcamError(selectedSource.last_error)
+                          : selectedSource.last_error
+                        : 'Close other apps using the camera and enable "Let desktop apps access your camera" in Windows Settings > Privacy & security > Camera.'
                       : 'Click "Start Feed" above to begin real-time capture & detection.'}
                   </p>
                 </div>
