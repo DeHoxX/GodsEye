@@ -59,6 +59,16 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 96 — Polish 3, step 3: Benchmark webcam index 0 across configs A/B/C and explain FPS-exposure behavior
+- **What:** Benchmarked real webcam index `0` for `3 x 90 s` (`18` samples every `5 s` per config) comparing Config A (default `CaptureWorker`), Config B (`640x480`, `30` FPS, `MJPG`), and Config C (`Config B + CAP_PROP_AUTO_EXPOSURE=0.75`), measuring `capture_fps`, `detection_fps`, mean frame brightness (`0-255`), and OpenCV `CAP_PROP_*` properties (`step3_webcam_summary.txt`, `step3_bench_abc.log`).
+- **How:**
+  - Config A (`YUY2 640x480`, `fps=-1.0`, `ae=-1.0`, `exp=-6.0`): `avg capture_fps = 32.62` (`min 28.78`, `max 36.44`, `0` rows `< 9 FPS`, `avg det_fps = 29.92`, `avg brightness = 55.67`, `read_p95 ~ 47.5 ms`).
+  - Config B (`MJPG 640x480`, `fps=30.0`, `ae=-1.0`, `exp=-6.0`): `avg capture_fps = 31.01` (`min 29.54`, `max 32.84`, `0` rows `< 9 FPS`, `avg det_fps = 30.34`, `avg brightness = 53.26`, `read_p95 ~ 47.6 ms`). Note: probing DirectShow property ordering (`step3_probe_mjpg2.txt`) showed `WIDTH`/`HEIGHT`/`FPS` must be set before `FOURCC=MJPG`, otherwise `CAP_DSHOW` reverts to `YUY2`.
+  - Config C (`MJPG 640x480`, `CAP_PROP_AUTO_EXPOSURE=0.75`): `avg capture_fps = 10.09` (`min 9.92`, `max 10.26`, `0` rows `< 9 FPS`, `avg det_fps = 10.13`, `avg brightness = 132.36`, `read_p95 ~ 113.3 ms`).
+  - Overall Pearson `r(capture_fps, mean_brightness)` across all `54` rows = `-0.9869` (`A: 0.2507`, `B: 0.0301`, `C: 0.2297`).
+  - Verdict: `< 9 FPS` drop under Config A was `NOT REPRODUCED`, and Config B (`31.01 FPS`) was NOT faster than Config A (`32.62 FPS`), so no opt-in webcam setting or code change was added.
+- **Why:** Explain why low-light / auto-exposure webcam runs slow down (long shutter integration time lifts frame brightness ~2.4x while capping `cap.read()` near ~10 FPS) without forcing unnecessary driver overrides when default `CAP_DSHOW` already runs ~32.6 FPS.
+
 ### Entry 95 — Polish 3, step 2: Analyze person track IDs in 180s trace (read-only)
 - **What:** Analyzed all `2,919` `person` rows across `8` track IDs (`[1, 4, 42, 43, 44, 45, 46, 51]`) in `data/test_outputs/detect_trace/detections_run180.csv` without modifying any code (`data/test_outputs/polish3/step2_person_tracks.txt`, `STEP2_EXIT=0`).
 - **How:**
