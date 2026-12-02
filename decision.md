@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 136 — UI Minimal, step 7: Final verification, port check, and regression sign-off
+- **What & Why:** Closed out "UI Minimal" after Steps 0–6 by stopping any lingering repo processes, verifying 0 open listeners across ports `3000, 5173, 8000, 8554, 8888`, re-running frontend TypeScript check and Vite production build, and re-running the full backend + Playwright test suite (`88 passed in 152.23s`).
+- **Verification:** `step7_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step7_ports.txt` (`PORT CHECK RAN`, `0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step7_tsc_exit.txt` (`0`), `step7_build_exit.txt` (`0`), `step7_pytest.txt` (`88 passed in 152.23s`, `step7_pytest_exit.txt` `0`).
+
 ### Entry 135 — UI Minimal, step 6: Verify UI minimalism, Playwright suite, contrast, and screenshots
 - **What & Why:**
   - Updated ONLY lines `236` and `238` in `backend/tests/test_ui_polish_playwright.py`: `Latency:` is now verified via `[title*='Latency:']` tooltip attributes and the runtime indicator via `[data-testid='runtime-status-indicator']` (`title` contains `VLM:`, visible text is `"Ready"` / `"AI offline"` / `"Connecting"`), keeping `"AI-generated"` and `\d+ (s|min|h) ago` intact. Also extended `Step1`/`Step2` Playwright connection wait deadlines to `45s` (`test_uimin_step1_timeline_scroll.py`, `test_uimin_step2_stopped_metrics.py`) so OpenCV's `30s` FFmpeg RTSP teardown after `test_ui_polish_playwright.py` never starves `test.mp4` startup in full-suite runs.
