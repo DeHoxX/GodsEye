@@ -296,8 +296,9 @@ def test_scene_narration_last_6_current_run_and_layout_fit(
                 assert diag["tlCardCount"] >= 30
                 assert len(diag["scrollableAncestors"]) <= 1, f"Extra scrollable ancestor at {width}x{height}: {diag['scrollableAncestors']}"
                 assert diag["blankBelowTimeline"] <= 24, f"Blank band below timeline at {width}x{height}: {diag['blankBelowTimeline']}"
-                assert diag["videoHeight"] >= 0.40 * height, (
-                    f"Video container height too small at {width}x{height}: {diag['videoHeight']} < {0.40 * height}"
+                assert min(0.40 * height, 230) <= diag["videoHeight"] <= 0.46 * height + 1, (
+                    f"Video container height out of range at {width}x{height}: {diag['videoHeight']} "
+                    f"(expected between {min(0.40 * height, 230)} and {0.46 * height + 1})"
                 )
 
                 if width == 1440:

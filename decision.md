@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 145 — Viewport 2, step 2: add Viewport 2 fit tests before fix
+- **What & Why:**
+  - Updated `backend/tests/test_narration1_history.py` assertion to `min(0.40 * height, 230) <= diag["videoHeight"] <= 0.46 * height + 1` so smaller viewports can shrink video height to fit without overflowing while staying at least `min(0.40 * height, 230)` and at most `46vh`.
+  - Added `backend/tests/test_viewport2_fit.py` (`test_live_monitor_fits_viewport` across `1920x950`, `1536x730`, `1440x780`, `1366x768`, `1280x720`, `1440x900`, `1920x1080` with 6 narrations and 35 events, reusing `_seed_events_and_narrations` unchanged) asserting `docScrollHeight <= docClientHeight + 2`, `len(scrollableAncestors) == 1`, `blankBelowTimeline <= 24`, `narRows == 6`, and `videoHeight >= 230`.
+- **Verification (before fix):** `pytest tests/test_viewport2_fit.py tests/test_narration1_history.py -q` failed cleanly at the 4 small viewports (`4 failed, 4 passed in 46.07s`, `step2_test_before_exit.txt`: `1` — `1536x730: 817>730`, `1440x780: 840>780`, `1366x768: 834>768`, `1280x720: 812>720`).
+
 ### Entry 144 — Viewport 2, step 1: diagnose 1366x768 non-video height breakdown
 - **What & Why:** Diagnosed the ~`481 px` non-video vertical chrome at `1366x768` (`data/test_outputs/viewport2/breakdown.txt`, no code changes). Total `docScrollHeight = 834 px` (`overflowPx = 66 px`) splits into `353.27 px` video container ([LiveMonitorPage.tsx:644](frontend/src/pages/LiveMonitorPage.tsx), `h-[46vh] max-h-[46vh]`) and `480.73 px` non-video height (`44 px` [AppShell.tsx:137](frontend/src/components/shell/AppShell.tsx) header + `67 px` [LiveMonitorPage.tsx:576](frontend/src/pages/LiveMonitorPage.tsx) header row + `16 px` `space-y-4` gap + `133 px` video card chrome/status/stat row + `12 px` `space-y-3` gap + `193 px` narration card + `16 px` `pb-4`).
 - **Root Cause:** [AppShell.tsx:42,136,172](frontend/src/components/shell/AppShell.tsx) uses unbounded `min-h-screen` and [LiveMonitorPage.tsx:575](frontend/src/pages/LiveMonitorPage.tsx) has no desktop viewport height bound, while [LiveMonitorPage.tsx:644](frontend/src/pages/LiveMonitorPage.tsx) pins `h-[46vh]` regardless of remaining vertical space.
