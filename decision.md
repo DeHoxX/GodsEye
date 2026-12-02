@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 112 — UI Reset, step 1: Extract Arch-Nemesis tokens and capture dark/light baseline
+- **What & Why:** Extracted every colour, typography, radius, shadow, background, and theme-toggle token from `reference/arch-nemesis/apps/web` (`globals.css`, `layout.tsx`, `public/theme-init.js`, `useTheme.ts`, `ThemeToggle.tsx`, `AppShell.tsx`) for both dark (`#111111` / `#0d0d0d` / `#fafafa` / `#b7c6c2`) and light (`#F7F6F2` / `#F1F0EC` / `#171717` / `#E87532`) modes (`step1_arch_tokens.txt`), and recorded runtime computed CSS variable values and screenshots from Arch-Nemesis running on a throwaway port in Chromium (`step1_arch_computed.txt`, `data/test_outputs/uireset/arch/`).
+- **How & Findings:** Arch-Nemesis defaults to `dark`, stores `"dark" | "light"` under `localStorage` key `"arch-theme"`, toggles `html.dark` / `html.light`, mounts `ThemeToggle` at `fixed top-3 right-3 z-40`, and uses `--destructive` (`oklch(0.704 0.191 22.216)` dark / `oklch(0.577 0.245 27.325)` light) + `rose` for errors and `emerald-700`/`emerald-400` badges for success. Probe exited cleanly (`STEP1_PROBE_EXIT=0`, `77` existing pytest tests counted in `step0_pytest_count.txt`). `reference/` stayed read-only and unstaged.
+
 ### Entry 111 — Tracks 2, step 4: Final verification and clean port/repo state
 - **What & Why:** Closed out Tracks 2 after Steps 1–3 with process/port cleanup, final backend and frontend checks, and git state verification.
 - **Verification:**
