@@ -59,6 +59,17 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 143 — Viewport 1, step 3: measurements
+- **What & Why:** Ran measurement-only Playwright pass (`data/test_outputs/viewport1/measure.py`, no source or test edits) against the built `frontend/dist` bundle with `test.mp4` connected, `vlm_interval_sec=300.0`, throwaway DB, and `_seed_events_and_narrations(..., event_count=35, desc_count=8)` across 5 desktop viewports (`1920x950`, `1536x730`, `1440x780`, `1366x768`, `1280x720`), capturing `measure.txt` and dark screenshots `live_<W>x<H>.png`.
+- **Result Table (`OK` requires `overflowPx <= 2`, `video >= 40%`, `blank band <= 24`):**
+  | Viewport | `overflowPx` | `video %` | `narListClientHeight` | `blank band` | `scrollableAncestors` | Status |
+  |---|---:|---:|---:|---:|---:|---|
+  | `1920x950` | `0` | `46.0%` | `120` | `17` | `1` | `OK` |
+  | `1536x730` | `87` | `46.0%` | `120` | `17` | `2` | `FAIL` |
+  | `1440x780` | `60` | `46.0%` | `120` | `17` | `2` | `FAIL` |
+  | `1366x768` | `66` | `46.0%` | `120` | `17` | `2` | `FAIL` |
+  | `1280x720` | `92` | `46.0%` | `120` | `17` | `2` | `FAIL` |
+
 ### Entry 142 — Video 1, step 2: Final verification, 1440x900 dark screenshot, and clean port sign-off
 - **What & Why:** Closed out `"Video 1"` after restoring `46vh` video container height and `120px` narration list max height by verifying zero lingering repo processes or listeners, confirming clean TypeScript/Vite builds, passing all `90` tests in `pytest -q`, and capturing the `1440x900` dark AFTER screenshot of Live Monitor running with 6 narrations.
 - **Verification:** `step2_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step2_ports.txt` (`PORT CHECK RAN: 0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step2_tsc_exit.txt` (`0`), `step2_build_exit.txt` (`0`), `step2_pytest.txt` (`90 passed in 162.25s (0:02:42)`, `step2_pytest_exit.txt` `0`), and `data/test_outputs/video1/after/live_running_6_narrations_1440x900_dark.png` (`step2_screenshots_exit.txt`: `0`); `data\godseye.db` remained untouched (`LastWriteTime` `12/2/2026 3:16:07 PM`).
