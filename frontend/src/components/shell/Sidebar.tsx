@@ -1,11 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React from "react";
 import {
   Activity,
   Camera,
   PanelLeftClose,
   Search,
   Settings,
-  Video,
   X,
 } from "lucide-react";
 import type { SourceItem } from "../../types/api";
@@ -41,9 +40,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRoute,
   onNavigate,
-  sources,
-  selectedSourceId,
-  onSelectSource,
   width,
   isCollapsed,
   onResizeWidth,
@@ -51,16 +47,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
-  const [filterText, setFilterText] = useState("");
-
-  const filteredSources = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
-    if (!q) return sources;
-    return sources.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.kind.toLowerCase().includes(q),
-    );
-  }, [sources, filterText]);
-
   const handleDragStart = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -158,83 +144,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span className="truncate">Settings</span>
         </button>
       </nav>
-
-      {/* Hairline Divider */}
-      <div className="my-3 h-px w-full bg-border/40" />
-
-      {/* Workspace Sources (removed in Step 3) */}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
-            YOUR WORKSPACE
-          </span>
-          <span className="font-mono text-[10px] text-muted-foreground">
-            {sources.filter((s) => s.state === "connected").length}/{sources.length}
-          </span>
-        </div>
-
-        <div className="relative mb-3">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            placeholder="Search sources..."
-            className="w-full rounded-md border border-border/60 bg-card/40 py-1.5 pr-2 pl-8 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent/60 focus:outline-none focus:ring-1 focus:ring-brand-accent/60"
-          />
-        </div>
-
-        <div className="sidebar-scrollbar min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
-          {filteredSources.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border/40 px-3 py-4 text-center font-mono text-[11px] text-muted-foreground">
-              No sources configured yet
-            </div>
-          ) : (
-            filteredSources.map((src) => {
-              const isSelected = selectedSourceId === src.id;
-              const isLive = src.state === "connected";
-              return (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectSource(src.id);
-                    onNavigate("/");
-                    if (isMobile) onCloseMobile();
-                  }}
-                  className={[
-                    "flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-left transition-colors cursor-pointer",
-                    isSelected
-                      ? "bg-muted text-foreground"
-                      : "text-foreground/85 hover:bg-muted/50 hover:text-foreground",
-                  ].join(" ")}
-                >
-                  <div className="flex min-w-0 items-center gap-2 pr-2">
-                    <Video className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-mono text-xs">{src.name}</span>
-                  </div>
-                  <span
-                    className={[
-                      "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase",
-                      isLive
-                        ? "border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success)] font-semibold"
-                        : "text-muted-foreground",
-                    ].join(" ")}
-                  >
-                    <span
-                      className={[
-                        "size-1.5 rounded-full",
-                        isLive ? "bg-[var(--status-success)]" : "bg-muted-foreground/60",
-                      ].join(" ")}
-                    />
-                    {isLive ? "LIVE" : src.state}
-                  </span>
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
     </div>
   );
 

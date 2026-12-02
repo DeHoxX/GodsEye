@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ArrowLeft,
   Camera,
@@ -63,6 +63,20 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const visibleSources = useMemo(() => {
+    const rank = (s: SourceItem) =>
+      s.state === "connected" ? 2 : s.state === "connecting" || s.state === "reconnecting" ? 1 : 0;
+    const byKey = new Map<string, SourceItem>();
+    for (const src of sources) {
+      const key = `${src.kind}::${src.uri.trim()}`;
+      const prev = byKey.get(key);
+      if (!prev || rank(src) > rank(prev)) {
+        byKey.set(key, src);
+      }
+    }
+    return Array.from(byKey.values());
+  }, [sources]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -341,14 +355,14 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
         </Card>
 
         <div className="space-y-3 lg:col-span-7">
-          {sources.length === 0 ? (
+          {visibleSources.length === 0 ? (
             <EmptyStateCard
               icon={<Camera className="size-5" />}
               title="No sources registered"
               description="Use the form on the left to connect your webcam, video file, IP camera / RTSP feed, or web stream URL."
             />
           ) : (
-            sources.map((src) => {
+            visibleSources.map((src) => {
               const isLive = src.state === "connected";
               const isErr = src.state === "error";
               return (

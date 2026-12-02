@@ -32,9 +32,10 @@ async def create_source(payload: SourceCreate, request: Request) -> SourcePublic
     if repo is not None:
         cfg = manager.get_config(created.id)
         if cfg is not None:
-            cfg.enabled = want_enabled
+            if want_enabled or manager.get_worker(created.id) is None:
+                cfg.enabled = want_enabled
             await repo.upsert_source(cfg)
-        if want_enabled:
+        if want_enabled and (not created.enabled or manager.get_worker(created.id) is None):
             started = manager.start_source(created.id)
             if started is not None:
                 created = started

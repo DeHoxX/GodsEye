@@ -163,8 +163,16 @@ class SourceManager:
             target_fps=payload.target_fps,
             loop_file=payload.loop_file,
         )
+        normalized_uri = payload.uri.strip()
         entry = _ManagedSource(config=cfg)
         with self._lock:
+            if payload.kind == "webcam" and normalized_uri == "0":
+                for existing in self._sources.values():
+                    if existing.config.kind == "webcam" and existing.config.uri.strip() == "0":
+                        if payload.enabled and (existing.capture is None or not existing.config.enabled):
+                            existing.config.enabled = True
+                            self._start_workers_locked(existing)
+                        return self._to_public(existing)
             self._sources[source_id] = entry
             if cfg.enabled:
                 self._start_workers_locked(entry)
