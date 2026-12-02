@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 124 — Warmup 1, step 2: Measure baseline startup dropped_frames across cold backend starts
+- **What & Why:** Ran 3 cold-start runs each for Case A (no browser) and Case B (Playwright Live Monitor open) using `data/test_outputs/warmup1/step2_baseline_drops.py` (copied from `uireset2/step4_dropped_diag.py`) with `test.mp4` (`12 fps`) and throwaway SQLite DBs, sampling `/api/sources` once per second for 15 s without changing any code.
+- **Verification:** Baseline final `dropped_frames` / wall time from backend start to first nonzero `detection_fps`: Case A `138 (39.032s), 45 (19.407s), 41 (15.250s)`; Case B `76 (30.328s), 73 (26.453s), 97 (31.141s)`. Steady-state `detection_fps` settled near ~12 FPS with zero additional drops once cold first-frame inference finished.
+
 ### Entry 123 — Warmup 1, step 1: Untrack and gitignore frontend/tsconfig.tsbuildinfo
 - **What & Why:** Removed `frontend/tsconfig.tsbuildinfo` from git tracking (`git rm --cached`) and added it to `.gitignore` because `tsc -b` inside `npm run build` rewrites this incremental build cache on every build, causing noisy working-tree diffs.
 - **Verification:** Rebuilt `frontend` (`npx tsc --noEmit` exit `0`, `npm run build` exit `0`), confirmed `frontend/tsconfig.tsbuildinfo` exists on disk while `git --no-pager status` reports a clean working tree (`nothing to commit, working tree clean`).
