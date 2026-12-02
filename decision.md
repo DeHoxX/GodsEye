@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 135 — UI Minimal, step 6: Verify UI minimalism, Playwright suite, contrast, and screenshots
+- **What & Why:**
+  - Updated ONLY lines `236` and `238` in `backend/tests/test_ui_polish_playwright.py`: `Latency:` is now verified via `[title*='Latency:']` tooltip attributes and the runtime indicator via `[data-testid='runtime-status-indicator']` (`title` contains `VLM:`, visible text is `"Ready"` / `"AI offline"` / `"Connecting"`), keeping `"AI-generated"` and `\d+ (s|min|h) ago` intact. Also extended `Step1`/`Step2` Playwright connection wait deadlines to `45s` (`test_uimin_step1_timeline_scroll.py`, `test_uimin_step2_stopped_metrics.py`) so OpenCV's `30s` FFmpeg RTSP teardown after `test_ui_polish_playwright.py` never starves `test.mp4` startup in full-suite runs.
+  - Ran full `pytest -q` (`88 passed in 154.50s`, exit `0`, including `test_ui_polish_playwright.py` `2 passed in 26.33s`, `test_uireset2_step1_theme.py`, and `test_uireset_step3_webcam_reuse.py`).
+  - Re-ran `metrics.py after` across `1440x900` and `1920x1080` in Dark and Light modes: `uppercase=0` and `emoji=0` on all views; `live_empty` `386 → 112` chars (`-71.0%`), `live_running` `1519 → 547` (`-64.0%` at `1440x900`) and `1609 → 514` (`-68.1%` at `1920x1080`), `live_stopped` `1745 → 348` (`-80.1%`), `events` `1650 → 1403` (`-15.0%`), `sources` `551 → 412` (`-25.2%`), `modules` `1377 → 1157` (`-16.0%`), `settings` `703 → 513` (`-27.0%`); monospace restricted strictly to telemetry numbers, timestamps, IDs, coordinates, env keys, and paths/URIs.
+  - Ran WCAG contrast audit (`data/test_outputs/uimin/step6_contrast_audit.py`) across all 7 screens in Dark and Light modes: Dark `152/152` pass (`fail=0`, min ratio `6.91`), Light `192/192` pass (`fail=0`, min ratio `5.02`); visually inspected all 7 dark `after` screenshots at `1440x900`.
+
 ### Entry 134 — UI Minimal, step 5: Apply minimal typography and icon cleanup across all pages
 - **What & Why:**
   - Removed uppercase CSS labels (`uppercase`, `tracking-wider`, `tracking-widest`), decorative emojis (`0` hits), and `font-mono` on prose/labels/nav links across `BrandMark.tsx`, `Primitives.tsx`, `Sidebar.tsx`, `EventsSearchPage.tsx`, `SettingsPage.tsx`, `SourcesPage.tsx`, and `ModulesPage.tsx` (active UI scan: `emoji_hits=0`, `label_hits=0`, down from `label_hits=32`).

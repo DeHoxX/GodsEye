@@ -233,9 +233,11 @@ def test_rebuilt_ui_core_flows_and_hidden_routes(tmp_path: Path, monkeypatch: py
             body_live = page.locator("body").inner_text()
             assert "Live Monitor" in body_live
             assert "AI-generated" in body_live
-            assert "Latency:" in body_live
+            assert page.locator("[title*='Latency:']").count() >= 1
             assert re.search(r"\d+\s*(?:s|min|h)\s*ago", body_live)
-            assert "VLM:" in page.locator("div.fixed.top-3.right-3").inner_text()
+            status_ind = page.get_by_test_id("runtime-status-indicator")
+            assert "VLM:" in (status_ind.get_attribute("title") or "")
+            assert status_ind.inner_text().strip() in ("Ready", "AI offline", "Connecting")
 
             # 2. Events & Search filters + Ask-the-Video (grounded, zero-LLM, degraded)
             page.goto(f"{base_url}/events", wait_until="networkidle")

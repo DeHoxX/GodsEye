@@ -139,13 +139,15 @@ def test_live_timeline_single_scroll_and_no_blank_band(tmp_path: Path, monkeypat
         assert st == 201
         source_id = src["id"]
         # Wait until live source reaches connected state so Step 4's current-run timeline displays seeded events
-        conn_deadline = time.time() + 15.0
+        conn_deadline = time.time() + 45.0
         while time.time() < conn_deadline:
             _, srcs = _api_json("GET", f"{base_url}/api/sources")
             row = next((s for s in srcs if s["id"] == source_id), None)
             if row and row["state"] == "connected":
                 break
-            time.sleep(0.2)
+            time.sleep(0.25)
+        else:
+            pytest.fail(f"Source {source_id} did not reach connected state")
         _seed_timeline_rows(db_path, source_id, event_count=35)
 
         with sync_playwright() as p:
@@ -155,7 +157,19 @@ def test_live_timeline_single_scroll_and_no_blank_band(tmp_path: Path, monkeypat
                 page = ctx.new_page()
                 page.goto(f"{base_url}/", wait_until="networkidle", timeout=30000)
                 page.locator("h2").filter(has_text="Timeline").first.wait_for(state="visible", timeout=15000)
-                page.wait_for_timeout(600)
+                page.wait_for_function(
+                    """() => {
+                        const h2s = Array.from(document.querySelectorAll('h2'));
+                        const tl = h2s.find(h => /timeline/i.test(h.textContent || ''));
+                        if (!tl) return false;
+                        let p = tl.parentElement;
+                        while (p && p.parentElement && !p.parentElement.className.includes('grid-cols-1')) p = p.parentElement;
+                        const list = p ? p.querySelector('[class*="overflow-y"]') : null;
+                        return list && list.children.length >= 30;
+                    }""",
+                    timeout=15000,
+                )
+                page.wait_for_timeout(400)
 
                 diag = page.evaluate(
                     """() => {

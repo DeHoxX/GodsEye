@@ -112,12 +112,22 @@ def test_live_monitor_shows_dash_when_stopped_never_stale_ws(
         assert st == 201
         source_id = src["id"]
 
+        conn_deadline = time.time() + 45.0
+        while time.time() < conn_deadline:
+            _, srcs = _api_json("GET", f"{base_url}/api/sources")
+            row = next((s for s in srcs if s["id"] == source_id), None)
+            if row and row.get("state") == "connected":
+                break
+            time.sleep(0.25)
+        else:
+            pytest.fail(f"Source {source_id} did not reach connected state")
+
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             ctx = browser.new_context(viewport={"width": 1440, "height": 900})
             page = ctx.new_page()
             page.goto(f"{base_url}/", wait_until="networkidle", timeout=30000)
-            page.locator("canvas").wait_for(state="visible", timeout=20000)
+            page.locator("canvas").wait_for(state="visible", timeout=30000)
             page.wait_for_function(
                 "() => { const c = document.querySelector('canvas'); return c && c.width > 300; }",
                 timeout=20000,
