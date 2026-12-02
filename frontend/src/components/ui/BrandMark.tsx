@@ -34,8 +34,8 @@ export const BrandMark: React.FC<BrandMarkProps> = ({ compact = false }) => {
         <circle cx="14" cy="14" r="2.2" fill="currentColor" />
       </svg>
       {!compact && (
-        <span className="font-mono text-xs font-bold tracking-widest text-foreground uppercase">
-          GODSEYE
+        <span className="text-sm font-semibold tracking-tight text-foreground">
+          GodsEyE
         </span>
       )}
     </div>

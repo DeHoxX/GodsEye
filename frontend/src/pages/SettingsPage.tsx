@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, HardDrive, KeyRound, Save, Sparkles } from "lucide-react";
 import { fetchSettings, patchSettings } from "../api/client";
 import type { AppSettingsView } from "../types/api";
 import {
@@ -14,7 +13,7 @@ interface SettingsPageProps {
   onNavigate?: (route: NavRoute) => void;
 }
 
-export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
+export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate: _onNavigate }) => {
   const [settings, setSettings] = useState<AppSettingsView | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -61,53 +60,34 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
   if (!settings) {
     return (
-      <div className="mx-auto min-h-screen max-w-4xl space-y-4 px-4 py-12 md:py-16">
-        <div className="font-mono text-xs text-muted-foreground">Loading runtime settings...</div>
+      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6">
+        <div className="text-xs text-muted-foreground">Loading settings...</div>
         <div className="h-40 animate-pulse rounded-xl border border-border bg-card" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-4xl space-y-6 px-4 py-12 md:py-16">
-      <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-4">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate?.("/");
-          }}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to Live Monitor
-        </a>
-        <span className="font-mono text-xs text-muted-foreground">
-          Runtime Configuration
-        </span>
-      </div>
-
-      <div className="space-y-1">
-        <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
+    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6">
+      <div className="border-b border-border/60 pb-3">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
           System Settings
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Configure AI scene narration cadence, detection thresholds, and storage retention. Secrets stay in backend/.env.
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Configure VLM cadence, thresholds, and retention.
         </p>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-2.5 font-mono text-xs text-[var(--status-success)]">
-          <CheckCircle2 className="size-4" />
+        <div className="rounded-xl border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-4 py-2.5 text-xs text-[var(--status-success)]">
           Runtime settings persisted to SQLite and applied live.
         </div>
       )}
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <form onSubmit={handleSave} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="space-y-4 p-5 lg:col-span-6">
-          <div className="flex items-center gap-2 border-b border-border/60 pb-3">
-            <Sparkles className="size-4 text-rust dark:text-brand-accent" />
+          <div className="border-b border-border/60 pb-3">
             <h2 className="text-sm font-semibold text-foreground">
               Vision-Language Model (VLM)
             </h2>
@@ -115,7 +95,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Active Provider
               </label>
               <select
@@ -126,7 +106,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
                     vlm_provider: e.target.value as AppSettingsView["vlm_provider"],
                   })
                 }
-                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-2.5 text-xs text-foreground focus:border-brand-accent focus:outline-none"
               >
                 <option value="gemini">gemini</option>
                 <option value="claude">claude</option>
@@ -134,7 +114,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Description Interval (sec)
               </label>
               <input
@@ -153,7 +133,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Local Qwen Base URL
               </label>
               <input
@@ -164,7 +144,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Local Qwen Model
               </label>
               <input
@@ -176,38 +156,35 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-surface p-3.5">
-            <div className="mb-2 flex items-center gap-2 font-mono text-[11px] text-muted-foreground uppercase">
-              <KeyRound className="size-3.5 text-rust dark:text-brand-accent" />
-              API Key Status (Read-Only from backend/.env)
+          <div className="space-y-2 border-t border-border/60 pt-3">
+            <div className="text-xs font-medium text-muted-foreground">
+              API Keys (<span className="font-mono">backend/.env</span>)
             </div>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
-                <span className="font-mono text-xs text-foreground">
-                  GEMINI_API_KEY
-                </span>
-                <Badge tone={settings.gemini_api_key_configured ? "success" : "surface"}>
-                  {settings.gemini_api_key_configured ? "Configured" : "Not set"}
-                </Badge>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
-                <span className="font-mono text-xs text-foreground">
-                  ANTHROPIC_API_KEY
-                </span>
-                <Badge tone={settings.anthropic_api_key_configured ? "success" : "surface"}>
-                  {settings.anthropic_api_key_configured ? "Configured" : "Not set"}
-                </Badge>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+              <span className="font-mono text-xs text-foreground">
+                GEMINI_API_KEY
+              </span>
+              <Badge tone={settings.gemini_api_key_configured ? "success" : "surface"}>
+                {settings.gemini_api_key_configured ? "Configured" : "Not set"}
+              </Badge>
             </div>
-            <p className="mt-2 font-mono text-[11px] text-muted-foreground">
-              Active Gemini model: <span className="text-foreground font-semibold">{settings.gemini_model || "(auto)"}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+              <span className="font-mono text-xs text-foreground">
+                ANTHROPIC_API_KEY
+              </span>
+              <Badge tone={settings.anthropic_api_key_configured ? "success" : "surface"}>
+                {settings.anthropic_api_key_configured ? "Configured" : "Not set"}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Active Gemini model:{" "}
+              <span className="font-mono text-foreground">{settings.gemini_model || "(auto)"}</span>
             </p>
           </div>
         </Card>
 
         <Card className="space-y-4 p-5 lg:col-span-6">
-          <div className="flex items-center gap-2 border-b border-border/60 pb-3">
-            <HardDrive className="size-4 text-rust dark:text-brand-accent" />
+          <div className="border-b border-border/60 pb-3">
             <h2 className="text-sm font-semibold text-foreground">
               Detection Thresholds &amp; Retention
             </h2>
@@ -215,7 +192,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 YOLO Conf
               </label>
               <input
@@ -229,7 +206,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Stationary (sec)
               </label>
               <input
@@ -245,7 +222,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Default Skip
               </label>
               <input
@@ -263,7 +240,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Retention Days
               </label>
               <input
@@ -278,7 +255,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
               />
             </div>
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Max Storage (MB)
               </label>
               <input
@@ -294,16 +271,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onNavigate }) => {
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-surface px-3.5 py-2.5 font-mono text-xs text-muted-foreground">
-            Current SQLite + Thumbnails footprint:{" "}
-            <span className="font-semibold text-foreground">
+          <div className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
+            Storage used:{" "}
+            <span className="font-mono font-semibold text-foreground">
               {(settings.storage_bytes / (1024 * 1024)).toFixed(2)} MB
             </span>
           </div>
 
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={saving}>
-              <Save className="size-3.5" />
               {saving ? "Saving..." : "Save Settings"}
             </Button>
           </div>

@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 134 — UI Minimal, step 5: Apply minimal typography and icon cleanup across all pages
+- **What & Why:**
+  - Removed uppercase CSS labels (`uppercase`, `tracking-wider`, `tracking-widest`), decorative emojis (`0` hits), and `font-mono` on prose/labels/nav links across `BrandMark.tsx`, `Primitives.tsx`, `Sidebar.tsx`, `EventsSearchPage.tsx`, `SettingsPage.tsx`, `SourcesPage.tsx`, and `ModulesPage.tsx` (active UI scan: `emoji_hits=0`, `label_hits=0`, down from `label_hits=32`).
+  - Renamed `"GODSEYE"` brand text to `"GodsEyE"` (`Plus Jakarta Sans` semibold), kept icons strictly on sidebar navigation links, theme toggle, and icon-only buttons (`Edit source`, `Delete source`, `Close dialog`), flattened nested border boxes in `EventsSearchPage.tsx` and `SettingsPage.tsx`, shortened page subtitles to `<= 8` words, and changed module/source status badges to sentence/lowercase text (`Enabled`/`Disabled`, `{src.state}`/`{src.kind}`).
+  - Verified clean TypeScript check (`npx tsc --noEmit`, exit `0`), production build (`npm run build`, exit `0`), and Playwright suite (`test_uimin_step1_timeline_scroll.py`, `test_uimin_step2_stopped_metrics.py`, `test_uimin_step3_status_header.py`, `test_uimin_step4_live_minimal.py`, `test_uireset2_step1_theme.py`, `test_uireset_step3_webcam_reuse.py`: `8 passed in 61.48s`, exit `0`).
+
 ### Entry 133 — UI Minimal, step 4: Minimize Live Monitor content and filter timeline to current run
 - **What & Why:**
   - Exposed `started_at` (ISO-8601 UTC millisecond string) on `SourcePublic` (`backend/app/capture/base.py`) set in `SourceManager._start_workers_locked` and cleared in `_stop_workers_locked` (`backend/app/capture/manager.py`), mirrored on `SourceItem` (`frontend/src/types/api.ts`).

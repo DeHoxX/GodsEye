@@ -96,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
           className={[
-            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs transition-colors cursor-pointer",
+            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors cursor-pointer",
             currentRoute === "/"
               ? "border-brand-accent/60 bg-card/80 text-foreground"
               : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",
@@ -116,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={() => handleNavClick(route, isMobile)}
                   className={[
-                    "flex h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-xs transition-colors cursor-pointer",
+                    "flex h-8 items-center gap-1.5 rounded-lg border px-2 text-xs transition-colors cursor-pointer",
                     active
                       ? "border-brand-accent/60 bg-card/80 text-foreground"
                       : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",
@@ -134,7 +134,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => handleNavClick("/settings", isMobile)}
           className={[
-            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs transition-colors cursor-pointer",
+            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors cursor-pointer",
             currentRoute === "/settings"
               ? "border-brand-accent/60 bg-card/80 text-foreground"
               : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",

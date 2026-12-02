@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertCircle, Sparkles } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 type CardProps = React.HTMLAttributes<HTMLDivElement> & {
   interactive?: boolean;
@@ -102,7 +102,7 @@ export const Badge: React.FC<BadgeProps> = ({
   return (
     <span
       className={[
-        "inline-flex h-5 items-center gap-1 rounded-full border px-2 font-mono text-[11px] leading-none whitespace-nowrap",
+        "inline-flex h-5 items-center gap-1 rounded-full border px-2 text-[11px] font-medium leading-none whitespace-nowrap",
         toneClasses[tone],
         className,
       ].join(" ")}
@@ -115,28 +115,29 @@ export const Badge: React.FC<BadgeProps> = ({
 export const AIDisclaimerBadge: React.FC<{ text?: string }> = ({
   text = "AI-generated description; may be inaccurate.",
 }) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-    <Sparkles className="size-3 shrink-0 text-rust dark:text-brand-accent" />
+  <span className="inline-flex items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-[11px] text-muted-foreground">
     <span>{text}</span>
   </span>
 );
 
 export const SectionEyebrow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="inline-flex items-center rounded-full border border-line bg-surface dark:border-white/10 dark:bg-[#161618] px-3.5 py-1 font-mono text-[11px] font-semibold tracking-widest text-text-muted dark:text-muted-foreground uppercase">
+  <span className="inline-flex items-center rounded-full border border-line bg-surface dark:border-white/10 dark:bg-[#161618] px-3 py-0.5 text-xs font-medium text-text-muted dark:text-muted-foreground">
     {children}
   </span>
 );
 
 export const EmptyStateCard: React.FC<{
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-12 text-center shadow-sm">
-    <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-muted-foreground">
-      {icon}
-    </div>
+  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-card/40 px-6 py-10 text-center">
+    {icon && (
+      <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-muted-foreground">
+        {icon}
+      </div>
+    )}
     <h3 className="text-sm font-semibold text-foreground">{title}</h3>
     <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
       {description}
@@ -161,7 +162,7 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void }> 
       <button
         type="button"
         onClick={onDismiss}
-        className="font-mono text-[11px] text-destructive underline-offset-4 hover:underline cursor-pointer"
+        className="text-xs font-medium text-destructive underline-offset-4 hover:underline cursor-pointer"
       >
         Dismiss
       </button>
@@ -175,7 +176,7 @@ export const MetricTile: React.FC<{
   highlight?: boolean;
 }> = ({ label, value, highlight = false }) => (
   <div className="rounded-lg border border-border bg-surface px-3 py-2">
-    <div className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
+    <div className="text-xs text-muted-foreground">
       {label}
     </div>
     <div

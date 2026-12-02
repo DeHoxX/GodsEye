@@ -1,15 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
-  Boxes,
-  CheckCircle2,
-  MousePointerClick,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  Trash2,
-} from "lucide-react";
-import {
   buildSnapshotUrl,
   fetchModules,
   updateSourceModule,
@@ -21,7 +11,6 @@ import {
   Card,
   EmptyStateCard,
   ErrorBanner,
-  SectionEyebrow,
 } from "../components/ui/Primitives";
 
 interface ModulesPageProps {
@@ -63,7 +52,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
   sources,
   selectedSourceId: propSourceId,
   onSelectSource,
-  onNavigate,
+  onNavigate: _onNavigate,
 }) => {
   const [modules, setModules] = useState<ModuleDescriptor[]>([]);
   const [selectedSourceId, setSelectedSourceId] = useState<string>(() => {
@@ -250,24 +239,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
-          <SectionEyebrow>Per-Source Analytics Plugins · Real-Time Execution</SectionEyebrow>
-          <div className="mt-2 flex items-center gap-3">
-            {onNavigate && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => onNavigate("/sources")}
-              >
-                <ArrowLeft className="size-3.5" /> Sources
-              </Button>
-            )}
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Detection Modules
-            </h1>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Detection Modules
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Enable and tune analytics adapters independently per source. Enabled modules inspect every detected frame and emit thumbnail-backed events.
+            Tune per-source counters, loitering, and zone rules.
           </p>
         </div>
 
@@ -275,7 +251,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
           <div className="flex items-center gap-2">
             <label
               htmlFor="module-source-select"
-              className="font-mono text-[11px] text-muted-foreground uppercase"
+              className="text-xs font-medium text-muted-foreground"
             >
               Target Source
             </label>
@@ -288,7 +264,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                 onSelectSource?.(nextId);
                 window.history.replaceState({}, "", `/modules?source=${encodeURIComponent(nextId)}`);
               }}
-              className="h-9 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
+              className="h-9 rounded-lg border border-border bg-card px-3 text-xs text-foreground focus:border-brand-accent focus:outline-none"
             >
               {sources.map((src) => (
                 <option key={src.id} value={src.id}>
@@ -302,17 +278,15 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-xl border border-brand-accent bg-card px-4 py-2.5 font-mono text-xs text-foreground">
-          <CheckCircle2 className="size-4" />
+        <div className="rounded-xl border border-brand-accent bg-card px-4 py-2.5 text-xs text-foreground">
           {savedBanner}
         </div>
       )}
 
       {sources.length === 0 ? (
         <EmptyStateCard
-          icon={<Boxes className="size-5" />}
           title="No video sources configured"
-          description="Create at least one video source on the Sources page before enabling per-camera detection modules or drawing zone intrusion polygons."
+          description="Add a source on Sources before configuring modules."
         />
       ) : (
         <div className="space-y-6">
@@ -334,7 +308,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                           {mod.name}
                         </h2>
                         <Badge tone={draft.enabled ? "success" : "surface"}>
-                          {draft.enabled ? "ENABLED" : "DISABLED"}
+                          {draft.enabled ? "Enabled" : "Disabled"}
                         </Badge>
                         {mod.event_types.map((evt) => (
                           <Badge key={evt} tone="outline">
@@ -362,7 +336,6 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         disabled={savingId === mod.module_id}
                         onClick={() => void handleSaveModule(mod.module_id)}
                       >
-                        <Save className="size-3.5" />
                         {savingId === mod.module_id ? "Saving..." : "Save Module"}
                       </Button>
                     </div>
@@ -372,7 +345,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   {mod.module_id === "person_counter" && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Target Class
                         </label>
                         <input
@@ -385,7 +358,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Alert Threshold (&ge;)
                         </label>
                         <input
@@ -402,7 +375,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Cooldown (sec)
                         </label>
                         <input
@@ -425,7 +398,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                   {mod.module_id === "loitering" && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Target Class (* = any)
                         </label>
                         <input
@@ -438,7 +411,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Dwell Threshold (sec)
                         </label>
                         <input
@@ -456,7 +429,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                        <label className="mb-1 block text-xs font-medium text-muted-foreground">
                           Min Confidence
                         </label>
                         <input
@@ -481,8 +454,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       {/* Interactive Normalized ROI Polygon Canvas */}
                       <div className="space-y-2.5 lg:col-span-7">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-rust dark:text-brand-accent uppercase">
-                            <MousePointerClick className="size-3.5" />
+                          <span className="text-xs text-muted-foreground">
                             Click inside frame to add ROI vertices (0..1 normalized)
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -495,7 +467,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                                 setSnapshotUrl(buildSnapshotUrl(selectedSourceId));
                               }}
                             >
-                              <RefreshCw className="size-3" /> Refresh Snapshot
+                              Refresh Snapshot
                             </Button>
                             <Button
                               type="button"
@@ -503,7 +475,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                               variant="outline"
                               onClick={() => setPolygonPoints(zonePoints.slice(0, -1))}
                             >
-                              <RotateCcw className="size-3" /> Undo Point
+                              Undo Point
                             </Button>
                             <Button
                               type="button"
@@ -519,7 +491,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                               variant="ghost"
                               onClick={() => setPolygonPoints([])}
                             >
-                              <Trash2 className="size-3" /> Clear
+                              Clear
                             </Button>
                           </div>
                         </div>
@@ -539,8 +511,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                             />
                           ) : (
                             <div className="page-grid-bg flex h-full w-full flex-col items-center justify-center p-4 text-center">
-                              <p className="font-mono text-xs text-muted-foreground">
-                                Live snapshot unavailable (start source or draw directly on normalized 0..1 grid)
+                              <p className="text-xs text-muted-foreground">
+                                Live snapshot unavailable (start source or draw directly on normalized grid)
                               </p>
                             </div>
                           )}
@@ -581,7 +553,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                       <div className="space-y-3 lg:col-span-5">
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
                               Target Class
                             </label>
                             <input
@@ -594,7 +566,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
                               Cooldown (sec)
                             </label>
                             <input
@@ -614,7 +586,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                         </div>
 
                         <div>
-                          <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
                             Normalized Polygon JSON Fallback ([[x, y], ...])
                           </label>
                           <textarea
@@ -654,8 +626,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({
                             }}
                             className="w-full rounded-lg border border-border bg-surface-input p-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           />
-                          <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-                            Active points: {zonePoints.length} (minimum 3 normalized coordinates in 0..1)
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Active points: <span className="font-mono">{zonePoints.length}</span> (minimum 3)
                           </p>
                         </div>
                       </div>

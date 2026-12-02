@@ -1,13 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
-  ArrowLeft,
-  Camera,
   Edit3,
-  Play,
-  Plus,
-  Square,
   Trash2,
-  Video,
 } from "lucide-react";
 import {
   createSource,
@@ -201,42 +195,13 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           : "C:\\Videos\\camera-clip.mp4";
 
   return (
-    <div className="mx-auto min-h-screen max-w-4xl space-y-6 px-4 py-12 md:py-16">
-      <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-4">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate("/");
-          }}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
-        >
-          <ArrowLeft className="size-3.5" />
-          Back to Live Monitor
-        </a>
-        <div className="flex items-center gap-3">
-          <a
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate("/");
-            }}
-            className="inline-flex h-7 items-center rounded-lg border border-border bg-card px-2.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted"
-          >
-            Live View
-          </a>
-          <span className="font-mono text-xs text-muted-foreground">
-            {sources.length} {sources.length === 1 ? "source" : "sources"}
-          </span>
-        </div>
-      </div>
-
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
       <div className="space-y-1">
         <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
           Video Sources
         </h1>
         <p className="text-sm text-muted-foreground">
-          Connect a webcam, video file, IP camera / RTSP feed, or web stream URL. Passwords stay masked in all views.
+          Connect webcams, RTSP streams, or video files.
         </p>
       </div>
 
@@ -257,7 +222,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 Display Name
               </label>
               <input
@@ -271,7 +236,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Source Type
                 </label>
                 <select
@@ -287,7 +252,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Frame Skip
                 </label>
                 <input
@@ -302,7 +267,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {uriLabel}
               </label>
               <input
@@ -317,7 +282,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
             <div className="grid grid-cols-2 items-center gap-3">
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   Target FPS (Optional)
                 </label>
                 <input
@@ -346,7 +311,6 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
             <div className="flex flex-wrap gap-2 pt-2">
               <Button type="submit" disabled={busy}>
-                <Plus className="size-3.5" />
                 {editingId ? "Save Changes" : "Create Source"}
               </Button>
             </div>
@@ -356,9 +320,8 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
         <div className="space-y-3 lg:col-span-7">
           {visibleSources.length === 0 ? (
             <EmptyStateCard
-              icon={<Camera className="size-5" />}
               title="No sources registered"
-              description="Use the form on the left to connect your webcam, video file, IP camera / RTSP feed, or web stream URL."
+              description="Add a webcam, video file, or RTSP stream using the form."
             />
           ) : (
             visibleSources.map((src) => {
@@ -369,14 +332,13 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Video className="size-4 text-rust dark:text-brand-accent" />
                         <h3 className="text-sm font-semibold text-foreground">
                           {src.name}
                         </h3>
                         <Badge tone={isLive ? "success" : isErr ? "destructive" : "surface"}>
-                          {src.state.toUpperCase()}
+                          {src.state}
                         </Badge>
-                        <Badge tone="outline">{src.kind.toUpperCase()}</Badge>
+                        <Badge tone="outline">{src.kind}</Badge>
                       </div>
 
                       <p className="mt-1.5 break-all font-mono text-xs text-muted-foreground">
@@ -417,15 +379,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                         disabled={busy}
                         onClick={() => handleToggleStartStop(src)}
                       >
-                        {isLive ? (
-                          <>
-                            <Square className="size-3" /> Stop
-                          </>
-                        ) : (
-                          <>
-                            <Play className="size-3" /> Start
-                          </>
-                        )}
+                        {isLive ? "Stop" : "Start"}
                       </Button>
                       <Button
                         size="sm"
