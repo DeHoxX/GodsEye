@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 150 — Viewport 4, step 1: add small-height flow and card-clipping tests before fix
+- Added `backend/tests/test_viewport4_clipping.py` (`test_live_monitor_no_card_clipping_and_mode_switch`, reusing `viewport2_server` fixture from `test_viewport2_fit.py` without modifying any existing test) covering `1366x650`, `1366x620`, `1280x600`, `1536x640`, `1440x700`, `1920x700`, `1280x720`, `1440x900`, and `1920x1080` with 6 narration rows and 35 timeline events.
+- Verified before fix (`step1_test_before.txt`, exit `1`): `6 failed, 3 passed in 35.17s` — all 6 viewports with height `< 720` failed on nested video-card clipping (`statRow` bottom `483 > videoCardBottom 379..479`), while `1280x720`, `1440x900`, and `1920x1080` passed.
+
 ### Entry 149 — Viewport 3, step 4: small-viewport clipping measurements
 - Measurement-only run (`data\test_outputs\viewport3\measure.py`, no changes to `frontend/src`, `backend/app`, or existing tests) across 8 viewports (`1366x650`, `1366x620`, `1280x600`, `1536x640`, `1440x700`, `1920x700`, `1024x768`, `1000x700`) with 6 narration rows and 35 timeline events (`measure.txt`, `live_<W>x<H>.png`):
   | viewport | overflowPx | video px | video bottom | stat row bottom | narration bottom | timeline bottom | clippedPx (max over the four) | buttons inside | status |
