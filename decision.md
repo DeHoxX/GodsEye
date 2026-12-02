@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 138 — Narration 1, step 2: Add start.ps1/start.bat single-command launcher and update README
+- **What & Why:**
+  - Added `start.ps1` (with `-NoBrowser` switch) and `start.bat` at repo root to launch backend (`backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`) and frontend (`npm run dev` on `http://127.0.0.1:5173`) together from one command, redirecting logs to `data\logs\backend.log` and `data\logs\frontend.log`.
+  - Checks ports `8000` and `5173` upfront without killing existing processes (refuses with a clear error message if busy), polls `http://127.0.0.1:8000/api/health` and `http://127.0.0.1:5173` for HTTP `200` up to `120 s` (printing the last 20 log lines on early exit or timeout), opens `http://127.0.0.1:5173` unless `-NoBrowser`, prints `"GodsEyE is running at http://127.0.0.1:5173 - press Ctrl+C to stop"`, and stops both process trees cleanly in `finally` on exit.
+  - Updated `README.md` (`Running GodsEyE`) to document `.\start.ps1` / `start.bat` as the primary launch command with a brief `"Manual start (two terminals): ..."` option.
+- **Verification:** Verified with throwaway `GODSEYE_DB_PATH` (`data\test_outputs\narration1\tmp_step2.db`, leaving `data\godseye.db` untouched): `-NoBrowser` reached `http://127.0.0.1:5173` in `6.62 s` and `http://127.0.0.1:8000/api/health` in `27.2 s` (banner at `27.71 s`), created both log files, and left `0` listeners on `8000`/`5173` after stopping (`step2_start_ok_exit.txt`: `0`). Busy-port test on `8000` exited `1` with `"Error: Port(s) 8000 already in use. Stop the existing process and try again."` while keeping the existing listener alive (`blocker_still_alive=True`, `step2_busy_port_exit.txt`: `1`).
+
 ### Entry 137 — Narration 1, step 1: Show last 6 current-run scene narrations in bounded scrollable list
 - **What & Why:**
   - Added named constant `NARRATION_HISTORY = 6` in `frontend/src/pages/LiveMonitorPage.tsx` and updated `LiveMonitorPage` so `"Scene narration"` fetches up to `6` descriptions for the active source (`from_ts_ms = runStartedMs` using existing `GET /api/descriptions` `from_ts_ms` support) and keeps the latest `6` newest-first across live `/ws/feed` `"description"` updates (ignoring other sources, items older than `runStartedMs`, and duplicate IDs).

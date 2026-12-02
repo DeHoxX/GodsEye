@@ -135,23 +135,15 @@ Remove-Item "data\sample_videos\people-detection.mp4"
 
 ## Running GodsEyE
 
-Ensure ports `8000` and `5173` are free, then open two PowerShell terminals inside the repository root:
-
-**Terminal 1 — Backend API (`http://127.0.0.1:8000`):**
+Start both the FastAPI backend (`127.0.0.1:8000`) and Vite frontend (`127.0.0.1:5173`) in one command from the repository root (`start.bat` or `.\start.ps1`):
 
 ```powershell
-Set-Location backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\start.ps1
 ```
 
-First startup downloads `yolo11n.pt` (if not already present) and initializes `data/godseye.db`.
+This checks that ports `8000` and `5173` are free, writes logs to `data/logs/backend.log` and `data/logs/frontend.log`, waits for `http://127.0.0.1:8000/api/health` and `http://127.0.0.1:5173` to return `200`, opens the UI in your browser, and stops both process trees on `Ctrl+C`. Use `-NoBrowser` to skip opening a browser tab.
 
-**Terminal 2 — Frontend UI (`http://127.0.0.1:5173`):**
-
-```powershell
-Set-Location frontend
-npm run dev -- --host 127.0.0.1 --port 5173
-```
+Manual start (two terminals): run `backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000` in `backend\` and `npm run dev` in `frontend\`.
 
 Vite proxies `/api` and `/ws` requests from `127.0.0.1:5173` to `127.0.0.1:8000`. Open `http://127.0.0.1:5173` in Chrome or Edge. Verify backend diagnostics at `http://127.0.0.1:8000/api/health` (`status: "ok"` confirms FastAPI + SQLite startup succeeded, `vlm_status: "healthy"` confirms API key readiness, and `extra.sample_test_video_exists: true` confirms `data/sample_videos/test.mp4` is present).
 
