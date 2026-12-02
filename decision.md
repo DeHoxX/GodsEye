@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 125 — Warmup 1, step 3: Locate YoloByteTracker model load, GPU move, and first inference
+- **What & Why:** Audited `backend/app/main.py`, `backend/app/perception/detector.py`, `backend/app/perception/pipeline.py`, and `backend/app/config.py` with zero code changes to pinpoint where the model initializes and first runs CUDA inference.
+- **Locations:** `YoloByteTracker()` instantiated in `lifespan` (`backend/app/main.py:76`); `YOLO(model_path)` loaded and moved to `cuda:0` (`backend/app/perception/detector.py:59,61`); configured input size `settings.yolo_imgsz = 640` (`backend/app/config.py:39`, `detector.py:46`); first real inference triggered on the first captured packet in `PerceptionPipeline._run_loop` (`backend/app/perception/pipeline.py:178`) -> `self._model.predict(...)` (`backend/app/perception/detector.py:134-141`).
+
 ### Entry 124 — Warmup 1, step 2: Measure baseline startup dropped_frames across cold backend starts
 - **What & Why:** Ran 3 cold-start runs each for Case A (no browser) and Case B (Playwright Live Monitor open) using `data/test_outputs/warmup1/step2_baseline_drops.py` (copied from `uireset2/step4_dropped_diag.py`) with `test.mp4` (`12 fps`) and throwaway SQLite DBs, sampling `/api/sources` once per second for 15 s without changing any code.
 - **Verification:** Baseline final `dropped_frames` / wall time from backend start to first nonzero `detection_fps`: Case A `138 (39.032s), 45 (19.407s), 41 (15.250s)`; Case B `76 (30.328s), 73 (26.453s), 97 (31.141s)`. Steady-state `detection_fps` settled near ~12 FPS with zero additional drops once cold first-frame inference finished.
