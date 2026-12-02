@@ -211,7 +211,7 @@ def test_csv_replay_suppresses_subbox_person_track4() -> None:
     # Track 4 (duplicate sub-box inside track 1 at 27.59-35.25s) must be suppressed
     assert 4 not in [tid for _, tid in person_entered]
     assert 4 not in [tid for _, tid in person_left]
-    # Real entries/exits (1, 43, 44, 46) remain intact
-    assert [tid for _, tid in person_entered] == [1, 43, 44, 46]
+    # Real entries/exits (1, 43, 44, 46) remain intact (plus #42 confirmed chair->person flip)
+    assert [tid for _, tid in person_entered] == [1, 43, 44, 46, 42]
     assert [tid for _, tid in person_left] == [1, 43, 44, 46]
     assert len(person_count_changes) == 9

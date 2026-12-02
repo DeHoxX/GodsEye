@@ -56,8 +56,11 @@ def test_chair_to_person_single_frame_flip_ignored() -> None:
             )
         )
 
-    assert [(e.event_type, e.object_class) for e in events] == [("entered", "chair")]
-    assert not any(e.event_type == "count_changed" for e in events)
+    assert [(e.event_type, e.object_class) for e in events] == [
+        ("entered", "chair"),
+        ("count_changed", None),
+    ]
+    assert not any(e.object_class == "person" for e in events)
 
 
 def test_chair_to_person_for_confirm_hits_emits_left_and_entered() -> None:
@@ -98,7 +101,9 @@ def test_chair_to_person_for_confirm_hits_emits_left_and_entered() -> None:
     )
     assert left_idx < entered_idx
 
-    count_events = [e for e in events if e.event_type == "count_changed"]
+    count_events = [
+        e for e in events if e.event_type == "count_changed" and e.object_class == "person"
+    ]
     assert len(count_events) == 1
     assert count_events[0].metadata["current_person_count"] == 1
 

@@ -57,6 +57,8 @@ class TrackStateEntry:
     consecutive_hits: int = 1
     entered_emitted: bool = False
     suppressed_by_track_id: int | None = None
+    pending_class: str | None = None
+    pending_class_hits: int = 0
     stationary_anchor_bbox: tuple[int, int, int, int] = (0, 0, 0, 0)
     stationary_since_ts: float = 0.0
     stationary_emitted: bool = False
@@ -157,6 +159,32 @@ class EventEngine:
                 return other_id
         return None
 
+    @staticmethod
+    def _build_left_event(
+        packet: FramePacket,
+        entry: TrackStateEntry,
+        ts_utc: str,
+        wall_ms: int,
+    ) -> CandidateEvent:
+        """Build a 'left' event from a confirmed track's current class and duration."""
+        return CandidateEvent(
+            id=str(uuid.uuid4()),
+            source_id=packet.source_id,
+            module_id="core.event_engine",
+            event_type="left",
+            label=f"{entry.class_name} #{entry.track_id} left scene",
+            confidence=round(float(entry.last_conf), 4),
+            track_id=entry.track_id,
+            object_class=entry.class_name,
+            metadata={
+                "duration_seconds": round(entry.last_seen_ts - entry.first_seen_ts, 2),
+                "frame_id": packet.frame_id,
+            },
+            timestamp_utc=ts_utc,
+            timestamp_ms=wall_ms,
+            frame_bgr=packet.bgr,
+        )
+
     def reset_source(self, source_id: str) -> None:
         """Clear track history when a source restarts or is removed."""
         with self._lock:
@@ -200,14 +228,39 @@ class EventEngine:
                     history.tracks[det.track_id] = entry
                 else:
                     entry.hits += 1
-                    entry.consecutive_hits += 1
-                    if det.confidence >= entry.best_conf or (
-                        entry.class_name != "person"
-                        and det.class_name == "person"
-                        and det.confidence >= 0.45
-                    ):
-                        entry.class_name = det.class_name
-                        entry.best_conf = det.confidence
+                    if det.class_name == entry.class_name:
+                        entry.consecutive_hits += 1
+                        entry.pending_class = None
+                        entry.pending_class_hits = 0
+                        if det.confidence >= entry.best_conf:
+                            entry.best_conf = det.confidence
+                    else:
+                        if entry.pending_class == det.class_name:
+                            entry.pending_class_hits += 1
+                        else:
+                            entry.pending_class = det.class_name
+                            entry.pending_class_hits = 1
+
+                        if entry.pending_class_hits >= self.confirm_hits:
+                            if entry.entered_emitted:
+                                emitted.append(
+                                    self._build_left_event(packet, entry, ts_utc, wall_ms)
+                                )
+                                entry.entered_emitted = False
+                                entry.first_seen_ts = now_ts
+                                entry.stationary_anchor_bbox = det.bbox_xyxy
+                                entry.stationary_since_ts = now_ts
+                                entry.stationary_emitted = False
+                            entry.suppressed_by_track_id = None
+                            entry.class_name = det.class_name
+                            entry.best_conf = det.confidence
+                            entry.consecutive_hits = entry.pending_class_hits
+                            entry.pending_class = None
+                            entry.pending_class_hits = 0
+                        elif entry.entered_emitted:
+                            entry.consecutive_hits += 1
+                        else:
+                            entry.consecutive_hits = 0
                     entry.last_conf = det.confidence
                     entry.last_bbox = det.bbox_xyxy
                     entry.last_seen_ts = now_ts
@@ -311,29 +364,13 @@ class EventEngine:
                 if tid in seen_ids:
                     continue
                 entry.consecutive_hits = 0
+                entry.pending_class = None
+                entry.pending_class_hits = 0
                 if (now_ts - entry.last_seen_ts) >= self.disappear_grace_sec:
                     expired_ids.append(tid)
                     if entry.entered_emitted:
                         emitted.append(
-                            CandidateEvent(
-                                id=str(uuid.uuid4()),
-                                source_id=packet.source_id,
-                                module_id="core.event_engine",
-                                event_type="left",
-                                label=f"{entry.class_name} #{entry.track_id} left scene",
-                                confidence=round(float(entry.last_conf), 4),
-                                track_id=entry.track_id,
-                                object_class=entry.class_name,
-                                metadata={
-                                    "duration_seconds": round(
-                                        entry.last_seen_ts - entry.first_seen_ts, 2
-                                    ),
-                                    "frame_id": packet.frame_id,
-                                },
-                                timestamp_utc=ts_utc,
-                                timestamp_ms=wall_ms,
-                                frame_bgr=packet.bgr,
-                            )
+                            self._build_left_event(packet, entry, ts_utc, wall_ms)
                         )
 
             for tid in expired_ids:
