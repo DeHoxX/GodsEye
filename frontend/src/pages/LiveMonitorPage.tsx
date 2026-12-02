@@ -445,7 +445,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
           <h1 className="mt-4 text-center font-heading text-4xl font-semibold tracking-tight leading-[1.12] sm:text-5xl md:text-6xl">
             <span className="block text-foreground">What are we</span>
-            <span className="block bg-gradient-to-r from-[#E87532] to-[#B94E25] dark:bg-gradient-to-b dark:from-[#d3e1dd] dark:via-[#b7c6c2] dark:to-[#98aba6] bg-clip-text text-transparent font-semibold">
+            <span className="block bg-gradient-to-r from-[#C95F2B] to-[#B94E25] dark:bg-gradient-to-b dark:from-[#d3e1dd] dark:via-[#b7c6c2] dark:to-[#98aba6] bg-clip-text text-transparent font-semibold">
               watching today?
             </span>
           </h1>
