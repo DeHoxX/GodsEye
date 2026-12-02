@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 117 — UI Reset, step 6: Final cleanup, port check, and regression verification
+- **What & Why:** Closed out UI Reset after Steps 1–5 by stopping any lingering repo processes, verifying zero listeners on ports `3000, 5173, 8000, 8554, 8888`, and re-running the full frontend type-check, production Vite build, and complete backend pytest suite.
+- **Verification:**
+  - Repo process cleanup (`step6_processes.txt`): `NO_REPO_PROCESSES_RUNNING`.
+  - Port check (`step6_ports.txt`): `LISTENER_COUNT=0` (`STEP6_PORTS_EXIT=0`).
+  - Frontend type-check & build: `npx tsc --noEmit` (`EMPTY`, `STEP6_TSC_EXIT=0`) and `npm run build` (`2177` modules transformed, `built in 3.88s`, `STEP6_BUILD_EXIT=0`).
+  - Backend full suite: `pytest -q` -> `78 passed in 55.99s` (`STEP6_PYTEST_EXIT=0`, `step6_pytest.txt`).
+
 ### Entry 116 — UI Reset, step 5: Verify real webcam flow and reuse in new UI
 - **What & Why:** Tested the rebuilt UI against the live physical webcam (`index 0`) on an isolated throwaway database (`step5_webcam_test.py`, `STEP5_EXIT=0`): clicked `"Start webcam"`, waited `20 s`, captured `step5_webcam_20s.png` showing live YOLO overlay (`#2 person 0.90`), 4 metrics tiles, `Live Event Timeline` thumbnails, and live Gemini scene narration (`2 s ago`, `Latency: 1173 ms`), then clicked `"Stop"` and `"Start webcam"` again to verify single-webcam reuse.
 - **How & Findings:** At `t=20s`: `total_sources=1`, `webcam_count=1`, `state=connected`, `capture_fps=15.13`, `detection_fps=15.4`, `active_tracks=1`, `dropped_frames=45`, `driver_props=[(-1.0, 'YUY2', -6.0, -1.0)]` (`step5_webcam.txt`). After clicking `"Stop"` and `"Start webcam"` again: `total_sources=1`, `webcam_count=1` reusing the exact same source ID (`capture_fps=16.4`, `detection_fps=17.22`, `last_error=None`).
