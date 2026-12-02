@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 139 — Narration 1, step 3: Show dashes for Cap/Det/Tracks when source is not connected
+- **What & Why:**
+  - Updated `frontend/src/pages/SourcesPage.tsx` so each source card renders `"Cap: –"`, `"Det: –"`, and `"Tracks: –"` whenever `src.state !== "connected"` (`!isLive`), matching Live Monitor's stopped-metric behaviour instead of displaying `0.0 fps` and `0` for stopped/offline cameras, while continuing to render live numeric values when connected.
+- **Verification (test-first):** Added `backend/tests/test_narration1_sources_dash.py` (`test_sources_stopped_metrics_display_dashes`) comparing a connected file source and a stopped RTSP source on `/sources` at `1440x900`. Failed before fix (`step3_test_before_exit.txt`: `1` — `Expected 'Cap: –' in stopped source card, got ... Cap: 0.0 fps Det: 0.0 fps Tracks: 0`); after fix, `npx tsc --noEmit` (`0`), `npm run build` (`0`), and `pytest tests/test_narration1_sources_dash.py -q` passed (`1 passed in 18.41s`, `step3_test_after_exit.txt`: `0`).
+
 ### Entry 138 — Narration 1, step 2: Add start.ps1/start.bat single-command launcher and update README
 - **What & Why:**
   - Added `start.ps1` (with `-NoBrowser` switch) and `start.bat` at repo root to launch backend (`backend\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`) and frontend (`npm run dev` on `http://127.0.0.1:5173`) together from one command, redirecting logs to `data\logs\backend.log` and `data\logs\frontend.log`.

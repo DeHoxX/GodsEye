@@ -347,10 +347,10 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
                       <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-muted-foreground">
                         <span>Skip: {src.frame_skip}</span>
-                        <span>Cap: {src.capture_fps.toFixed(1)} fps</span>
-                        <span>Det: {src.detection_fps.toFixed(1)} fps</span>
+                        <span>Cap: {isLive ? `${src.capture_fps.toFixed(1)} fps` : "–"}</span>
+                        <span>Det: {isLive ? `${src.detection_fps.toFixed(1)} fps` : "–"}</span>
                         <span className="text-rust dark:text-brand-accent">
-                          Tracks: {src.active_tracks}
+                          Tracks: {isLive ? src.active_tracks : "–"}
                         </span>
                       </div>
                       {src.kind === "webcam" &&
