@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 140 — Narration 1, step 4: Final verification, screenshots, and clean port sign-off
+- **What & Why:** Closed out `"Narration 1"` across Steps 1–3 by verifying zero lingering repo processes or listeners, confirming clean frontend TypeScript/Vite builds, re-running the full backend + Playwright suite (`90 passed in 161.18s`), and capturing `1440x900` dark and light AFTER screenshots of Live Monitor (running with 6 current-run narrations) and Sources (stopped vs connected metrics).
+- **Verification:** `step4_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step4_ports.txt` (`PORT CHECK RAN: 0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step4_tsc_exit.txt` (`0`), `step4_build_exit.txt` (`0`), `step4_pytest.txt` (`90 passed in 161.18s`, `step4_pytest_exit.txt` `0`), and `data/test_outputs/narration1/after/*.png` (`step4_screenshots_exit.txt`: `0`); `data\godseye.db` remained untouched (`LastWriteTime` `12/2/2026 3:16:07 PM`).
+
 ### Entry 139 — Narration 1, step 3: Show dashes for Cap/Det/Tracks when source is not connected
 - **What & Why:**
   - Updated `frontend/src/pages/SourcesPage.tsx` so each source card renders `"Cap: –"`, `"Det: –"`, and `"Tracks: –"` whenever `src.state !== "connected"` (`!isLive`), matching Live Monitor's stopped-metric behaviour instead of displaying `0.0 fps` and `0` for stopped/offline cameras, while continuing to render live numeric values when connected.
