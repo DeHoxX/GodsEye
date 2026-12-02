@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   Boxes,
   CheckCircle2,
   MousePointerClick,
@@ -25,6 +26,9 @@ import {
 
 interface ModulesPageProps {
   sources: SourceItem[];
+  selectedSourceId?: string | null;
+  onSelectSource?: (sourceId: string) => void;
+  onNavigate?: (route: string) => void;
 }
 
 interface LocalModuleDraft {
@@ -55,9 +59,22 @@ function parsePolygon(raw: unknown): Array<[number, number]> {
   return pts.length >= 3 ? pts : DEFAULT_POLYGON;
 }
 
-export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
+export const ModulesPage: React.FC<ModulesPageProps> = ({
+  sources,
+  selectedSourceId: propSourceId,
+  onSelectSource,
+  onNavigate,
+}) => {
   const [modules, setModules] = useState<ModuleDescriptor[]>([]);
-  const [selectedSourceId, setSelectedSourceId] = useState<string>(sources[0]?.id ?? "");
+  const [selectedSourceId, setSelectedSourceId] = useState<string>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("source");
+      if (q && q.trim()) return q.trim();
+    } catch {
+      // ignore invalid URL search
+    }
+    return propSourceId || sources[0]?.id || "";
+  });
   const [drafts, setDrafts] = useState<Record<string, LocalModuleDraft>>({});
   const [snapshotUrl, setSnapshotUrl] = useState<string>("");
   const [snapshotBroken, setSnapshotBroken] = useState<boolean>(false);
@@ -68,12 +85,16 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (propSourceId && sources.some((s) => s.id === propSourceId)) {
+      setSelectedSourceId(propSourceId);
+      return;
+    }
     if (!selectedSourceId && sources.length > 0) {
       setSelectedSourceId(sources[0].id);
     } else if (selectedSourceId && sources.length > 0 && !sources.some((s) => s.id === selectedSourceId)) {
       setSelectedSourceId(sources[0].id);
     }
-  }, [sources, selectedSourceId]);
+  }, [sources, selectedSourceId, propSourceId]);
 
   const loadModules = async () => {
     try {
@@ -227,13 +248,25 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
           <SectionEyebrow>Per-Source Analytics Plugins · Real-Time Execution</SectionEyebrow>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-            Detection Modules
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          <div className="mt-2 flex items-center gap-3">
+            {onNavigate && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onNavigate("/sources")}
+              >
+                <ArrowLeft className="size-3.5" /> Sources
+              </Button>
+            )}
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              Detection Modules
+            </h1>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
             Enable and tune analytics adapters independently per source. Enabled modules inspect every detected frame and emit thumbnail-backed events.
           </p>
         </div>
@@ -242,14 +275,19 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
           <div className="flex items-center gap-2">
             <label
               htmlFor="module-source-select"
-              className="font-mono text-[11px] text-[var(--text-secondary)] uppercase"
+              className="font-mono text-[11px] text-muted-foreground uppercase"
             >
               Target Source
             </label>
             <select
               id="module-source-select"
               value={selectedSourceId}
-              onChange={(e) => setSelectedSourceId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedSourceId(nextId);
+                onSelectSource?.(nextId);
+                window.history.replaceState({}, "", `/modules?source=${encodeURIComponent(nextId)}`);
+              }}
               className="h-9 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             >
               {sources.map((src) => (
@@ -304,7 +342,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                           </Badge>
                         ))}
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {mod.description}
                       </p>
                     </div>
@@ -334,7 +372,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                   {mod.module_id === "person_counter" && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Target Class
                         </label>
                         <input
@@ -343,11 +381,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                           onChange={(e) =>
                             updateDraftConfig(mod.module_id, { target_class: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Alert Threshold (&ge;)
                         </label>
                         <input
@@ -360,11 +398,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                               alert_threshold: Number(e.target.value),
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Cooldown (sec)
                         </label>
                         <input
@@ -378,7 +416,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                               cooldown_sec: Number(e.target.value),
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                     </div>
@@ -387,7 +425,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                   {mod.module_id === "loitering" && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Target Class (* = any)
                         </label>
                         <input
@@ -396,11 +434,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                           onChange={(e) =>
                             updateDraftConfig(mod.module_id, { target_class: e.target.value })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Dwell Threshold (sec)
                         </label>
                         <input
@@ -414,11 +452,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                               threshold_seconds: Number(e.target.value),
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                        <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                           Min Confidence
                         </label>
                         <input
@@ -432,7 +470,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                               min_confidence: Number(e.target.value),
                             })
                           }
-                          className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                          className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                         />
                       </div>
                     </div>
@@ -489,7 +527,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                         <div
                           ref={stageRef}
                           onClick={handleCanvasClick}
-                          className="relative aspect-video w-full cursor-crosshair overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] select-none"
+                          className="relative aspect-video w-full cursor-crosshair overflow-hidden rounded-lg border border-line-strong bg-page-bg select-none"
                         >
                           {snapshotUrl && !snapshotBroken ? (
                             <img
@@ -501,7 +539,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                             />
                           ) : (
                             <div className="page-grid-bg flex h-full w-full flex-col items-center justify-center p-4 text-center">
-                              <p className="font-mono text-xs text-[var(--text-secondary)]">
+                              <p className="font-mono text-xs text-muted-foreground">
                                 Live snapshot unavailable (start source or draw directly on normalized 0..1 grid)
                               </p>
                             </div>
@@ -517,7 +555,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                                 points={zonePoints
                                   .map(([x, y]) => `${(x * 1000).toFixed(1)},${(y * 1000).toFixed(1)}`)
                                   .join(" ")}
-                                fill="rgba(183, 198, 194, 0.22)"
+                                fill="var(--brand-accent)"
+                                fillOpacity={0.22}
                                 stroke="var(--brand-accent)"
                                 strokeWidth="4"
                               />
@@ -542,7 +581,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                       <div className="space-y-3 lg:col-span-5">
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                            <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                               Target Class
                             </label>
                             <input
@@ -551,11 +590,11 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                               onChange={(e) =>
                                 updateDraftConfig(mod.module_id, { target_class: e.target.value })
                               }
-                              className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                              className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                             />
                           </div>
                           <div>
-                            <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                            <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                               Cooldown (sec)
                             </label>
                             <input
@@ -569,13 +608,13 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                                   cooldown_sec: Number(e.target.value),
                                 })
                               }
-                              className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)]"
+                              className="h-9 w-full rounded-lg border border-border bg-surface-input px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                          <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                             Normalized Polygon JSON Fallback ([[x, y], ...])
                           </label>
                           <textarea
@@ -615,7 +654,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                             }}
                             className="w-full rounded-lg border border-border bg-surface-input p-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           />
-                          <p className="mt-1 font-mono text-[10px] text-[var(--text-secondary)]">
+                          <p className="mt-1 font-mono text-[10px] text-muted-foreground">
                             Active points: {zonePoints.length} (minimum 3 normalized coordinates in 0..1)
                           </p>
                         </div>

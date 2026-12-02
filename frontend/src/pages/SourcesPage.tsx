@@ -25,13 +25,12 @@ import {
   EmptyStateCard,
   ErrorBanner,
 } from "../components/ui/Primitives";
-import type { NavRoute } from "../components/shell/Sidebar";
 
 interface SourcesPageProps {
   sources: SourceItem[];
   onSourcesUpdated: () => Promise<void>;
   onSelectSource: (sourceId: string) => void;
-  onNavigate: (route: NavRoute) => void;
+  onNavigate: (route: string) => void;
   health: HealthInfo | null;
 }
 
@@ -366,7 +365,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               const isLive = src.state === "connected";
               const isErr = src.state === "error";
               return (
-                <Card key={src.id} interactive className="p-4">
+                <Card key={src.id} data-source-id={src.id} interactive className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -437,6 +436,16 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                         }}
                       >
                         View
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          onSelectSource(src.id);
+                          onNavigate(`/modules?source=${encodeURIComponent(src.id)}`);
+                        }}
+                      >
+                        Modules
                       </Button>
                       <Button
                         size="icon"

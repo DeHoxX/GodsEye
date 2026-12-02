@@ -288,16 +288,38 @@ def test_rebuilt_ui_core_flows_and_hidden_routes(tmp_path: Path, monkeypatch: py
             page.reload(wait_until="networkidle")
             assert float(page.locator("label", has_text="YOLO Conf").locator("xpath=..").locator("input[type='number']").input_value()) == 0.45
 
-            # 5. Sidebar & hidden routes (/modules, /triggers)
+            # 5. Sidebar (4 links only), Modules navigation from Sources, & hidden /triggers
             toggle = page.get_by_label("Toggle navigation sidebar")
             if toggle.is_visible():
                 toggle.click()
             sb_txt = page.locator("#app-sidebar").inner_text().lower()
             assert "modules" not in sb_txt and "triggers" not in sb_txt
-            page.goto(f"{base_url}/modules", wait_until="networkidle")
-            assert "Live Monitor" in page.locator("h1").first.inner_text()
+            nav_texts = [
+                btn.strip()
+                for btn in page.locator("#app-sidebar nav button").all_inner_texts()
+                if btn.strip()
+            ]
+            assert nav_texts == ["Live Monitor", "Events", "Sources", "Settings"]
+
             page.goto(f"{base_url}/triggers", wait_until="networkidle")
             assert "Live Monitor" in page.locator("h1").first.inner_text()
+
+            page.goto(f"{base_url}/sources", wait_until="networkidle")
+            _, srcs_payload = _api_json("GET", f"{base_url}/api/sources")
+            rtsp_src = next(s for s in srcs_payload if s["name"] == "RTSP Guard")
+            modules_btn = page.locator(f"[data-source-id='{rtsp_src['id']}']").get_by_role("button", name="Modules")
+            modules_btn.wait_for(state="visible", timeout=10000)
+            modules_btn.click()
+            page.wait_for_selector("h1:has-text('Detection Modules')", timeout=10000)
+            assert f"/modules?source={rtsp_src['id']}" in page.url
+            assert page.locator("#module-source-select").input_value() == rtsp_src["id"]
+            modules_body = page.locator("main").inner_text()
+            for expected_mod in ("Person Counter", "Loitering Detector", "Zone Intrusion ROI"):
+                assert expected_mod in modules_body
+
+            page.goto(f"{base_url}/modules?source={rtsp_src['id']}", wait_until="networkidle")
+            page.wait_for_selector("h1:has-text('Detection Modules')", timeout=10000)
+            assert page.locator("#module-source-select").input_value() == rtsp_src["id"]
 
             assert page_errors == []
             browser.close()

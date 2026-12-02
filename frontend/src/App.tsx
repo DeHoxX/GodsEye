@@ -4,27 +4,42 @@ import { AppShell } from "./components/shell/AppShell";
 import type { NavRoute } from "./components/shell/Sidebar";
 import { EventsSearchPage } from "./pages/EventsSearchPage";
 import { LiveMonitorPage } from "./pages/LiveMonitorPage";
+import { ModulesPage } from "./pages/ModulesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SourcesPage } from "./pages/SourcesPage";
 import type { HealthInfo, SourceItem } from "./types/api";
 
-const VALID_ROUTES = new Set<NavRoute>([
+type AppRoute = NavRoute | "/modules";
+
+const VALID_ROUTES = new Set<AppRoute>([
   "/",
   "/sources",
   "/events",
   "/settings",
+  "/modules",
 ]);
 
-function readRouteFromWindow(): NavRoute {
-  const path = window.location.pathname as NavRoute;
+function readRouteFromWindow(): AppRoute {
+  const path = window.location.pathname as AppRoute;
   return VALID_ROUTES.has(path) ? path : "/";
 }
 
+function readSourceQueryFromWindow(): string | null {
+  try {
+    const val = new URLSearchParams(window.location.search).get("source");
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
-  const [route, setRoute] = useState<NavRoute>(() => readRouteFromWindow());
+  const [route, setRoute] = useState<AppRoute>(() => readRouteFromWindow());
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [health, setHealth] = useState<HealthInfo | null>(null);
-  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(() =>
+    readSourceQueryFromWindow(),
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem("godseye.sidebar.collapsed");
@@ -48,15 +63,28 @@ export function App() {
     });
   }, []);
 
-  const navigate = useCallback((nextRoute: NavRoute) => {
-    setRoute(nextRoute);
-    if (window.location.pathname !== nextRoute) {
-      window.history.pushState({}, "", nextRoute);
+  const navigate = useCallback((nextTarget: string) => {
+    const url = new URL(nextTarget, window.location.origin);
+    const nextPath = (VALID_ROUTES.has(url.pathname as AppRoute) ? url.pathname : "/") as AppRoute;
+    const nextHref = `${nextPath}${url.search}`;
+    const qSource = url.searchParams.get("source");
+    if (qSource && qSource.trim()) {
+      setSelectedSourceId(qSource.trim());
+    }
+    setRoute(nextPath);
+    if (`${window.location.pathname}${window.location.search}` !== nextHref) {
+      window.history.pushState({}, "", nextHref);
     }
   }, []);
 
   useEffect(() => {
-    const onPopState = () => setRoute(readRouteFromWindow());
+    const onPopState = () => {
+      setRoute(readRouteFromWindow());
+      const qSource = readSourceQueryFromWindow();
+      if (qSource) {
+        setSelectedSourceId(qSource);
+      }
+    };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -85,7 +113,7 @@ export function App() {
 
   return (
     <AppShell
-      currentRoute={route}
+      currentRoute={route === "/modules" ? "/sources" : route}
       onNavigate={navigate}
       sources={sources}
       selectedSourceId={selectedSourceId}
@@ -121,6 +149,14 @@ export function App() {
         <EventsSearchPage sources={sources} health={health} onNavigate={navigate} />
       )}
       {route === "/settings" && <SettingsPage onNavigate={navigate} />}
+      {route === "/modules" && (
+        <ModulesPage
+          sources={sources}
+          selectedSourceId={selectedSourceId}
+          onSelectSource={setSelectedSourceId}
+          onNavigate={navigate}
+        />
+      )}
     </AppShell>
   );
 }
