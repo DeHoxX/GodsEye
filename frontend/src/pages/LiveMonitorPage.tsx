@@ -24,6 +24,8 @@ import {
 } from "../components/ui/Primitives";
 import type { NavRoute } from "../components/shell/Sidebar";
 
+const NARRATION_HISTORY = 6;
+
 interface LiveMonitorPageProps {
   sources: SourceItem[];
   selectedSourceId: string | null;
@@ -184,22 +186,24 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
     return Number.isFinite(parsed) ? parsed : null;
   }, [selectedSource?.id, selectedSource?.state, selectedSource?.started_at]);
 
-  // Load current-run events (when connected) & latest scene description for active source
+  // Load current-run events & scene descriptions (when connected) for active source
   useEffect(() => {
     let active = true;
     const loadHistory = async () => {
-      if (!selectedSource) {
+      if (!selectedSource || runStartedMs === null) {
         setEvents([]);
         setDescriptions([]);
         return;
       }
       try {
-        const descPromise = fetchDescriptions({ source_id: selectedSource.id, limit: 1 });
-        const evPromise =
-          runStartedMs !== null
-            ? fetchEvents({ source_id: selectedSource.id, from_ts_ms: runStartedMs, limit: 30 })
-            : Promise.resolve<EventItem[]>([]);
-        const [evRows, descRows] = await Promise.all([evPromise, descPromise]);
+        const [evRows, descRows] = await Promise.all([
+          fetchEvents({ source_id: selectedSource.id, from_ts_ms: runStartedMs, limit: 30 }),
+          fetchDescriptions({
+            source_id: selectedSource.id,
+            from_ts_ms: runStartedMs,
+            limit: NARRATION_HISTORY,
+          }),
+        ]);
         if (!active) return;
         setEvents(evRows);
         setDescriptions(descRows);
@@ -232,9 +236,15 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             return [item, ...prev].slice(0, 50);
           });
         } else if (envelope.kind === "description") {
+          if (runStartedMs === null) return;
           const item = envelope.payload as unknown as DescriptionItem;
-          if (item.source_id !== selectedSource.id) return;
-          setDescriptions([item]);
+          if (item.source_id !== selectedSource.id || item.timestamp_ms < runStartedMs) {
+            return;
+          }
+          setDescriptions((prev) => {
+            if (prev.some((p) => p.id === item.id)) return prev;
+            return [item, ...prev].slice(0, NARRATION_HISTORY);
+          });
         }
       } catch {
         // Ignore malformed non-JSON messages
@@ -517,8 +527,6 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
     </div>
   ) : null;
 
-  const latestDescription = descriptions[0] ?? null;
-
   // Empty State
   if (!selectedSource) {
     return (
@@ -633,7 +641,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </div>
               </div>
 
-              <div className="relative flex aspect-video max-h-[46vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
+              <div className="relative flex aspect-video max-h-[34vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
                 {!isLiveConnected ? (
                   <div className="max-w-md px-6 text-center">
                     <p className="text-sm font-medium text-muted-foreground">
@@ -691,29 +699,37 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
           {/* AI Scene Description Panel */}
           <Card className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
               <h2 className="text-sm font-semibold text-foreground">
                 Scene narration
               </h2>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span title={latestDescription?.disclaimer ?? "AI-generated description; may be inaccurate."}>
-                  AI-generated
-                </span>
-                {latestDescription && (
-                  <span
-                    title={`${latestDescription.provider} / ${latestDescription.model} · Latency: ${latestDescription.latency_ms} ms`}
-                    className="font-mono"
-                  >
-                    {formatDescriptionAge(latestDescription.timestamp_ms, nowMs)}
-                  </span>
-                )}
-              </div>
+              <span
+                title={descriptions[0]?.disclaimer ?? "AI-generated description; may be inaccurate."}
+                className="text-xs text-muted-foreground"
+              >
+                AI-generated
+              </span>
             </div>
 
-            {latestDescription ? (
-              <p className="mt-2 text-sm leading-relaxed text-foreground">
-                {firstSentence(latestDescription.summary)}
-              </p>
+            {descriptions.length > 0 ? (
+              <div className="sidebar-scrollbar mt-2 min-h-0 max-h-[220px] divide-y divide-border/50 overflow-y-auto pr-1">
+                {descriptions.slice(0, NARRATION_HISTORY).map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-baseline justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
+                  >
+                    <p className="min-w-0 flex-1 text-sm leading-snug text-foreground">
+                      {firstSentence(item.summary)}
+                    </p>
+                    <span
+                      title={`${item.provider} / ${item.model} · Latency: ${item.latency_ms} ms`}
+                      className="shrink-0 font-mono text-[11px] text-muted-foreground"
+                    >
+                      {formatDescriptionAge(item.timestamp_ms, nowMs)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <p className="mt-2 text-xs text-muted-foreground">
                 Waiting for scene description...

@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 137 — Narration 1, step 1: Show last 6 current-run scene narrations in bounded scrollable list
+- **What & Why:**
+  - Added named constant `NARRATION_HISTORY = 6` in `frontend/src/pages/LiveMonitorPage.tsx` and updated `LiveMonitorPage` so `"Scene narration"` fetches up to `6` descriptions for the active source (`from_ts_ms = runStartedMs` using existing `GET /api/descriptions` `from_ts_ms` support) and keeps the latest `6` newest-first across live `/ws/feed` `"description"` updates (ignoring other sources, items older than `runStartedMs`, and duplicate IDs).
+  - Each row renders `firstSentence(item.summary)` alongside a monospace relative age (`formatDescriptionAge(item.timestamp_ms, nowMs)`) with provider/model/latency in its `title` attribute, keeping `"AI-generated"` once in the panel header; stopping or disconnecting clears the list back to `"Waiting for scene description..."`.
+  - Bounded the narration list cleanly (`min-h-0 max-h-[220px] divide-y divide-border/50 overflow-y-auto pr-1`) and constrained the video preview (`max-h-[34vh]`) so with 6 narrations and 30+ timeline events `document.documentElement.scrollHeight == clientHeight` at both `1440x900` (`900 == 900`) and `1920x1080` (`1080 == 1080`), leaving `test_uimin_step1_timeline_scroll.py` passing unchanged (`blankBelowTimelinePx = 17`, single scroll ancestor `["div"]`).
+- **Verification (test-first):** `backend/tests/test_narration1_history.py` failed before edit (`1 failed in 13.92s` — `Expected 6 narration rows at 1440x900, got 1`); after edits `npx tsc --noEmit` (`0`), `npm run build` (`0`), and `test_narration1_history.py` + `test_uimin_step1_timeline_scroll.py` + `test_uimin_step4_live_minimal.py` + `test_ui_polish_playwright.py` all passed (`6 passed in 59.77s`).
+
 ### Entry 136 — UI Minimal, step 7: Final verification, port check, and regression sign-off
 - **What & Why:** Closed out "UI Minimal" after Steps 0–6 by stopping any lingering repo processes, verifying 0 open listeners across ports `3000, 5173, 8000, 8554, 8888`, re-running frontend TypeScript check and Vite production build, and re-running the full backend + Playwright test suite (`88 passed in 152.23s`).
 - **Verification:** `step7_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step7_ports.txt` (`PORT CHECK RAN`, `0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step7_tsc_exit.txt` (`0`), `step7_build_exit.txt` (`0`), `step7_pytest.txt` (`88 passed in 152.23s`, `step7_pytest_exit.txt` `0`).
