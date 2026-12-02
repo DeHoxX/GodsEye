@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 122 — UI Reset 2, step 5: Final checks, port cleanup, and regression verification
+- **What & Why:** Closed out UI Reset 2 after Steps 1–4 by checking and ensuring zero lingering repo processes, verifying 0 listeners across ports `3000, 5173, 8000, 8554, 8888`, and re-running the full frontend type-check (`npx tsc --noEmit`), production Vite build (`npm run build`), and complete backend test suite (`pytest -q`).
+- **Verification:** `step5_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step5_ports.txt` (`PORT CHECK RAN`, `PORTS_EXIT=0`, `0 listeners`), `step5_tsc_exit.txt` (`0`), `step5_build_exit.txt` (`0`), `step5_pytest.txt` (`79 passed in 78.25s`, `STEP5_PYTEST_EXIT=0`).
+
 ### Entry 121 — UI Reset 2, step 4: Diagnose dropped_frames as warm-up-only CaptureWorker.latest_slot overwrites
 - **What & Why:** Audited all `dropped_frames` / `dropped_count` sites (`backend/app/capture/base.py:95,101-108,119,127-128,199`, `worker.py:37,358`, `pipeline.py:49,120,157-161,221-224,244,279,299`, `manager.py:84-88,106`, `routes_streams.py:25`, `overlay.py:31,129`) and sampled `test.mp4` (`12 fps`, `frame_skip=1`) once per second for `30 s` without changing any application code. Without a browser, `dropped_frames` rose `0 -> 8` in `t=0..1s` and stayed flat at `8` through `t=30s`. With Playwright Live Monitor open, `dropped_frames` rose `0 -> 11 -> 20 -> 32 -> 37` across `t=0..4s` while `detection_fps` warmed up (`0.0` until `t=4s`), then stayed flat at `37` through `t=30s`.
 - **Conclusion:** Drops occur exclusively during cold startup warm-up in `CaptureWorker.latest_slot` (`LatestSlot.put()` when `CaptureWorker` produces frames every `~83.3 ms` while `PerceptionPipeline` runs initial YOLO/CUDA warm-up and initial frame/thumbnail work), not steady-state streaming and not browser-side WS delivery (`annotated_slot` has `track_drops=False`). No code changes made.
