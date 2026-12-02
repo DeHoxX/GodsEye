@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 110 — Tracks 2, step 3: Compare CSV replay invariant and test.mp4
+- **What & Why:** Compared `detections_run180.csv` replay and a live `data/sample_videos/test.mp4` (`loop_file=False`) FILE run after Step 2 class-flip hysteresis against the Tracks 1 Step 3 baseline (`data/test_outputs/tracks1/step3_after_events.txt` and `step3_testmp4.txt`).
+- **How & Findings:**
+  - CSV replay (`step3_csv_comparison.txt`, `STEP3_CSV_EXIT=0`): Replayed `3,132` frames (`t0_mono=2437.218000`); `person entered` `4 -> 5`, `person left` `4 -> 4`, `count_changed` `9 -> 9`, `max person count` `3 -> 3`. Removed unpaired `Person count changed from 2 to 3` at frame `3208` (`213.39 s`) and added paired `chair #42 left scene` + `person #42 entered scene` + `Person count changed from 2 to 3` at frame `3213` (`213.66 s`, `3rd` consecutive `person` frame). Track `#51` stayed `cat` (its 1-frame `person` blip at frame `3223` did not flip). Invariant `person_count == entered - left` held on all `3,132` frames (`final=1 == 5 - 4`).
+  - `test.mp4` FILE run (`step3_testmp4.txt`, `step3_testmp4_comparison.txt`, `STEP3_TESTMP4_EXIT=0`, `30.49 s`): `entered=6`, `left=3`, `count_changed=8`, `object_stationary=0`, `max_person_count=3` — matching Tracks 1 Step 3 counts (`6, 3, 8, 0, 3`).
+
 ### Entry 109 — Tracks 2, step 2: Require confirm_hits frames for class flips and emit left/entered
 - **What & Why:** Single-frame class flips on an active track in `EventEngine.process_detections` previously overwrote `entry.class_name` immediately (`det.confidence >= entry.best_conf` or `person` `>= 0.45`), changing `curr_persons` and emitting `count_changed` without paired `left` or `entered` events.
 - **How:**
