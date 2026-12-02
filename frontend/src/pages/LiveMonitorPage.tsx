@@ -572,8 +572,8 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   // Active Live Stream Workspace
   return (
     <>
-      <div className="mx-auto w-full max-w-6xl space-y-4 px-6 pt-0 pb-4">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-3">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pt-0 pb-4 lg:max-h-[calc(100vh-2.75rem)] lg:min-h-0">
+        <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-3">
           <div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
               Live Monitor
@@ -614,11 +614,11 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             <ErrorBanner message={formatWebcamError(selectedSource.last_error)} />
           )}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]">
           {/* Left 8 Columns: Live Video Canvas + VLM Scene Narration */}
-          <div className="space-y-3 lg:col-span-8">
-            <Card className="overflow-hidden p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-h-0 flex-col gap-3 lg:col-span-8">
+            <Card className="flex min-h-0 shrink flex-col overflow-hidden p-4">
+              <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
@@ -641,7 +641,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </div>
               </div>
 
-              <div className="relative flex h-[46vh] max-h-[46vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
+              <div className="relative flex h-[46vh] min-h-[240px] max-h-[46vh] w-full shrink items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
                 {!isLiveConnected ? (
                   <div className="max-w-md px-6 text-center">
                     <p className="text-sm font-medium text-muted-foreground">
@@ -660,7 +660,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               </div>
 
               {/* Plain telemetry row directly inside video card */}
-              <div className="mt-3 grid grid-cols-2 gap-4 border-t border-border/60 pt-3 sm:grid-cols-4">
+              <div className="mt-3 grid shrink-0 grid-cols-2 gap-4 border-t border-border/60 pt-3 sm:grid-cols-4">
                 {[
                   {
                     label: "Capture FPS",
@@ -698,7 +698,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </Card>
 
           {/* AI Scene Description Panel */}
-          <Card className="p-4">
+          <Card className="shrink-0 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
               <h2 className="text-sm font-semibold text-foreground">
                 Scene narration

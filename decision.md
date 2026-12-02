@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 146 — Viewport 2, step 3: fit Live Monitor via flex min-h-0 and bounded desktop max-h
+- **What & Why:**
+  - Updated `frontend/src/pages/LiveMonitorPage.tsx` (without touching `AppShell.tsx` or any other page) so Live Monitor bounds desktop height to `lg:max-h-[calc(100vh-2.75rem)]` (`2.75rem` = `AppShell.tsx:137` `h-11` header), makes the header (`shrink-0`), grid (`lg:min-h-0 flex-1 lg:grid-rows-[minmax(0,1fr)]`), left column (`flex min-h-0 flex-col gap-3`), video card (`flex min-h-0 shrink flex-col`), status/stat rows (`shrink-0`), and narration card (`shrink-0`) cooperate under CSS Flexbox without any magic `481` constant, and gives the video container `h-[46vh] min-h-[240px] max-h-[46vh] shrink`.
+  - On tall viewports video keeps `46vh`; on shorter desktop viewports it shrinks cleanly down to `min-h-[240px]` to absorb remaining vertical space without overflowing `document.documentElement` or adding a second scrollbar while keeping `"Scene narration"` (`6` rows, `max-h-[120px]`) and `"Live Event Timeline"` (`lg:inset-0` single internal scroll) untouched.
+- **Verification:** `npx tsc --noEmit` (`0`), `npm run build` (`0`), and `pytest tests/test_viewport2_fit.py tests/test_narration1_history.py tests/test_uimin_step1_timeline_scroll.py -q` passed (`9 passed in 40.86s`, `step3_test_after_exit.txt`: `0`; `test_uimin_step1_timeline_scroll.py` diff = empty).
+
 ### Entry 145 — Viewport 2, step 2: add Viewport 2 fit tests before fix
 - **What & Why:**
   - Updated `backend/tests/test_narration1_history.py` assertion to `min(0.40 * height, 230) <= diag["videoHeight"] <= 0.46 * height + 1` so smaller viewports can shrink video height to fit without overflowing while staying at least `min(0.40 * height, 230)` and at most `46vh`.
