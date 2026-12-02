@@ -107,6 +107,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
+  --radius-md: calc(var(--radius) * 0.8);
   --sidebar: #0d0d0d;
   --sidebar-foreground: #fafafa;
   --sidebar-primary: #b7c6c2;
