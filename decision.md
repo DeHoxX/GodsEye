@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 142 — Video 1, step 2: Final verification, 1440x900 dark screenshot, and clean port sign-off
+- **What & Why:** Closed out `"Video 1"` after restoring `46vh` video container height and `120px` narration list max height by verifying zero lingering repo processes or listeners, confirming clean TypeScript/Vite builds, passing all `90` tests in `pytest -q`, and capturing the `1440x900` dark AFTER screenshot of Live Monitor running with 6 narrations.
+- **Verification:** `step2_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step2_ports.txt` (`PORT CHECK RAN: 0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step2_tsc_exit.txt` (`0`), `step2_build_exit.txt` (`0`), `step2_pytest.txt` (`90 passed in 162.25s (0:02:42)`, `step2_pytest_exit.txt` `0`), and `data/test_outputs/video1/after/live_running_6_narrations_1440x900_dark.png` (`step2_screenshots_exit.txt`: `0`); `data\godseye.db` remained untouched (`LastWriteTime` `12/2/2026 3:16:07 PM`).
+
 ### Entry 141 — Video 1, step 1: Restore 46vh video container height and bound narration list to 120px
 - **What & Why:**
   - Restored `frontend/src/pages/LiveMonitorPage.tsx` video container to `h-[46vh] max-h-[46vh]` (replacing `aspect-video max-h-[34vh]`, so the container reaches `46vh` at both `1440x900` = `414px` and `1920x1080` = `496.8px` instead of being capped at `391.86px` by `aspect-video` inside `max-w-6xl`, while `<canvas className="max-h-full max-w-full object-contain" />` preserves video aspect ratio).
