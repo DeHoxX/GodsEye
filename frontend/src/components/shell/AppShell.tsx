@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu, Menu, PanelLeft, Sparkles } from "lucide-react";
+import { Menu, PanelLeft } from "lucide-react";
 import type { HealthInfo, SourceItem } from "../../types/api";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { NavRoute, Sidebar } from "./Sidebar";
@@ -77,39 +77,6 @@ export const AppShell: React.FC<AppShellProps> = ({
         <Menu className="size-4" />
       </button>
 
-      {/* Fixed top-right ThemeToggle + runtime status pill matching Arch-Nemesis top-3 right-3 */}
-      <div className="fixed top-3 right-3 z-40 flex items-center gap-2">
-        <div className="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 font-mono text-[11px] text-muted-foreground">
-          <Cpu className="size-3.5 text-rust dark:text-brand-accent" />
-          <span className="hidden sm:inline">
-            {health ? `${health.device.toUpperCase()} · ${health.yolo_model}` : "Connecting..."}
-          </span>
-          <span className="text-muted-foreground" aria-hidden="true">|</span>
-          <Sparkles
-            className={[
-              "size-3.5",
-              vlmHealthy
-                ? "text-[var(--status-success)]"
-                : vlmUnhealthy
-                  ? "text-destructive"
-                  : "text-muted-foreground",
-            ].join(" ")}
-          />
-          <span
-            className={
-              vlmHealthy
-                ? "text-[var(--status-success)]"
-                : vlmUnhealthy
-                  ? "text-destructive"
-                  : ""
-            }
-          >
-            VLM: {health?.vlm_provider ?? "gemini"} ({health?.vlm_status ?? "checking"})
-          </span>
-        </div>
-        <ThemeToggle />
-      </div>
-
       <main className="studio-grid-bg relative isolate min-w-0 flex-1 overflow-x-hidden">
         <div className="page-grid-bg pointer-events-none absolute inset-0 opacity-60" />
 
@@ -166,7 +133,44 @@ export const AppShell: React.FC<AppShellProps> = ({
           </svg>
         </div>
 
-        <div className="animate-studio-fade-up relative z-10 min-h-screen">{children}</div>
+        <div className="animate-studio-fade-up relative z-10 flex min-h-screen flex-col">
+          <header className="flex h-11 shrink-0 items-center justify-end gap-2 px-6">
+            <div
+              data-testid="runtime-status-indicator"
+              title={
+                health
+                  ? `${health.device.toUpperCase()} · ${health.yolo_model} | VLM: ${health.vlm_provider ?? "gemini"} (${health.vlm_status ?? "checking"})`
+                  : "Connecting to backend..."
+              }
+              className="inline-flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-xs text-muted-foreground"
+            >
+              <span
+                aria-hidden="true"
+                className={[
+                  "size-2 rounded-full",
+                  vlmUnhealthy
+                    ? "bg-destructive"
+                    : vlmHealthy
+                      ? "bg-[var(--status-success)]"
+                      : "bg-muted-foreground",
+                ].join(" ")}
+              />
+              <span
+                className={
+                  vlmUnhealthy
+                    ? "text-destructive"
+                    : vlmHealthy
+                      ? "text-foreground"
+                      : "text-muted-foreground"
+                }
+              >
+                {vlmUnhealthy ? "AI offline" : health ? "Ready" : "Connecting"}
+              </span>
+            </div>
+            <ThemeToggle />
+          </header>
+          <div className="flex flex-1 flex-col">{children}</div>
+        </div>
       </main>
     </div>
   );

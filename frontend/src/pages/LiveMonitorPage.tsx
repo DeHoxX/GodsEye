@@ -443,7 +443,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   if (!selectedSource) {
     return (
       <>
-        <div className="my-auto flex min-h-screen w-full flex-col items-center justify-center px-6 py-8">
+        <div className="my-auto flex flex-1 w-full flex-col items-center justify-center px-6 py-8">
           <SectionEyebrow>LIVE VISION STUDIO</SectionEyebrow>
 
           <h1 className="mt-4 text-center font-heading text-4xl font-semibold tracking-tight leading-[1.12] sm:text-5xl md:text-6xl">
@@ -531,7 +531,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   // Active Live Stream Workspace
   return (
     <>
-      <div className="mx-auto max-w-6xl space-y-3 px-6 pt-12 pb-4">
+      <div className="mx-auto w-full max-w-6xl space-y-3 px-6 pt-0 pb-3">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-3">
           <div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
