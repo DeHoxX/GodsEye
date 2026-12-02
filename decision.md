@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 151 — Viewport 4, step 2: apply min-height 720px media query in LiveMonitorPage.tsx
+- **What & Why:**
+  - Updated `frontend/src/pages/LiveMonitorPage.tsx` (CSS classes only; no JS, no color/font/backend/other-page changes) using Tailwind's `lg:[@media(min-height:720px)]:` variant so the bounded viewport-fit layout activates only at `width >= 1024px` AND `height >= 720px`, while heights `< 720px` stay in natural flow (`shrink-0` video card & video container keeping `min-h-[240px]` and `max-h-[46vh]`, `h-[520px]` Live Event Timeline card matching `< lg`, single `html` scroll).
+- **Verification:** `npx tsc --noEmit` (`0`), `npm run build` (`✓ built in 16.65s`, exit `0`), and `pytest tests/test_viewport4_clipping.py tests/test_viewport2_fit.py tests/test_narration1_history.py tests/test_uimin_step1_timeline_scroll.py -q` passed (`18 passed in 150.32s (0:02:30)`, exit `0`); protected test files diff = `EMPTY`.
+
 ### Entry 150 — Viewport 4, step 1: add small-height flow and card-clipping tests before fix
 - Added `backend/tests/test_viewport4_clipping.py` (`test_live_monitor_no_card_clipping_and_mode_switch`, reusing `viewport2_server` fixture from `test_viewport2_fit.py` without modifying any existing test) covering `1366x650`, `1366x620`, `1280x600`, `1536x640`, `1440x700`, `1920x700`, `1280x720`, `1440x900`, and `1920x1080` with 6 narration rows and 35 timeline events.
 - Verified before fix (`step1_test_before.txt`, exit `1`): `6 failed, 3 passed in 35.17s` — all 6 viewports with height `< 720` failed on nested video-card clipping (`statRow` bottom `483 > videoCardBottom 379..479`), while `1280x720`, `1440x900`, and `1920x1080` passed.
