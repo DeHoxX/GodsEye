@@ -59,6 +59,17 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 147 — Viewport 2, step 4: 7-viewport proof measurements and screenshots
+- Ran `data\test_outputs\viewport2\measure.py` across 7 viewports against production build; all 7 report `overflowPx: 0` with `narListClientHeight: 120`, `narDomRows: 6`, `blankBelowTimelinePx: 17`, and `scrollableAncestors == 1` (timeline inner `div` only):
+  - `1920x950`: `overflowPx=0`, `video=437 px` (`46.0%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1536x730`: `overflowPx=0`, `video=249 px` (`34.11%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1440x780`: `overflowPx=0`, `video=299 px` (`38.33%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1366x768`: `overflowPx=0`, `video=287 px` (`37.37%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1280x720`: `overflowPx=0`, `video=240 px` (`33.33%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1440x900`: `overflowPx=0`, `video=414 px` (`46.0%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+  - `1920x1080`: `overflowPx=0`, `video=496.8 px` (`46.0%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
+- Saved screenshots `live_<W>x<H>.png` under `data\test_outputs\viewport2\`; verified `live_1366x768.png` and `live_1920x1080.png` show single-screen fit with no outer scrollbars and flush bottom alignment between `Scene narration` and `Live Event Timeline`.
+
 ### Entry 146 — Viewport 2, step 3: fit Live Monitor via flex min-h-0 and bounded desktop max-h
 - **What & Why:**
   - Updated `frontend/src/pages/LiveMonitorPage.tsx` (without touching `AppShell.tsx` or any other page) so Live Monitor bounds desktop height to `lg:max-h-[calc(100vh-2.75rem)]` (`2.75rem` = `AppShell.tsx:137` `h-11` header), makes the header (`shrink-0`), grid (`lg:min-h-0 flex-1 lg:grid-rows-[minmax(0,1fr)]`), left column (`flex min-h-0 flex-col gap-3`), video card (`flex min-h-0 shrink flex-col`), status/stat rows (`shrink-0`), and narration card (`shrink-0`) cooperate under CSS Flexbox without any magic `481` constant, and gives the video container `h-[46vh] min-h-[240px] max-h-[46vh] shrink`.
