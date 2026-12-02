@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 108 — Tracks 2, step 1: Add failing class-flip EventEngine and CSV invariant tests
+- **What & Why:** Created `backend/tests/test_tracks2_class_flip.py` with five tests covering single-frame and `confirm_hits`-frame class flips plus the frame-by-frame `person_count == entered - left` invariant on `data/test_outputs/detect_trace/detections_run180.csv` before modifying `EventEngine`.
+- **Verification (`step1_pytest_before.txt`, `STEP1_PYTEST_BEFORE_EXIT=1`):** All `5` tests failed on current `EventEngine` (`5 failed in 0.84s`): single-frame `chair->person` (`Test 1`) and `person->dog` (`Test 3`) mutating count immediately, `confirm_hits=3` flips (`Tests 2, 4`) failing to suppress first-frame mutation or emit paired `left`/`entered`, and CSV replay (`Test 5`) breaking at frame `3208` (`2650.609s`) with `person_count=3 != entered(4) - left(2)`.
+
 ### Entry 107 — Tracks 1, step 5: Final verification and clean port/repo state
 - **What & Why:** Closed out Tracks 1 after Steps 1–4 with final process/port cleanup, full backend and frontend checks, and git state verification.
 - **Verification:**
