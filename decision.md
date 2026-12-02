@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 118 — UI Reset 2, step 1: Verify dark/light theme persistence and pre-mount initialization
+- **What & Why:** Added Playwright verification (`backend/tests/test_uireset2_step1_theme.py`) proving that with empty `localStorage["arch-theme"]` every main page (`/`, `/events`, `/sources`, `/settings`) boots in `"dark"` (`<html class="dark">`), toggling sets `localStorage["arch-theme"] == "light"` and computes `#F7F6F2` (`rgb(247, 246, 242)`), reloading keeps `"light"` already on `<html>` pre-React (`document.readyState === "interactive"` with empty `#root` and at `DOMContentLoaded`), and toggling back sets `"dark"` and `#111111` (`rgb(17, 17, 17)`). Verified `public/theme-init.js` works via a temporary mutation test (`"arch-theme"` -> `"x-theme"`, built `dist`, confirmed `TimeoutError` failure) and reverted it cleanly.
+- **File:Line Citations:** `frontend/public/theme-init.js:3-14`, `frontend/index.html:2,7`, `frontend/src/lib/useTheme.ts:5,16-39,65-76`, `frontend/src/components/ui/ThemeToggle.tsx:9-32`, `frontend/src/components/shell/AppShell.tsx:81,110`.
+- **Verification:** `pytest tests/test_uireset2_step1_theme.py -q` (`1 passed`), temporary mutation fail (`1 failed`), clean revert (`git diff` empty), `npx tsc --noEmit` (`0`), `npm run build` (`0`), full `pytest -q` (`79 passed in 69.63s`).
+
 ### Entry 117 — UI Reset, step 6: Final cleanup, port check, and regression verification
 - **What & Why:** Closed out UI Reset after Steps 1–5 by stopping any lingering repo processes, verifying zero listeners on ports `3000, 5173, 8000, 8554, 8888`, and re-running the full frontend type-check, production Vite build, and complete backend pytest suite.
 - **Verification:**
