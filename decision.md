@@ -59,6 +59,23 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 152 — Viewport 4, step 3: 11-viewport proof table and screenshots
+- Copied `data\test_outputs\viewport3\measure.py` to `data\test_outputs\viewport4\measure.py` and measured all 11 viewports (`6` narrations + `35` events; `cardClippingPx = 0` at every viewport):
+  | viewport | mode (bounded/flow) | overflowPx | video px | card-clipping px | stat row fully visible after scrolling | timeline fully visible after scrolling |
+  |---|---|---:|---:|---:|---|---|
+  | `1366x650` | `flow` | `130` | `299` | `0` | `true` | `true (scrollIntoView; top -3 at bottom)` |
+  | `1366x620` | `flow` | `146` | `285.19` | `0` | `true` | `true (scrollIntoView; top -19 at bottom)` |
+  | `1280x600` | `flow` | `157` | `276` | `0` | `true` | `true (scrollIntoView; top -30 at bottom)` |
+  | `1536x640` | `flow` | `135` | `294.39` | `0` | `true` | `true (scrollIntoView; top -8 at bottom)` |
+  | `1440x700` | `flow` | `103` | `322` | `0` | `true` | `true` |
+  | `1920x700` | `flow` | `103` | `322` | `0` | `true` | `true` |
+  | `1280x720` | `bounded` | `0` | `240` | `0` | `true` | `true` |
+  | `1440x900` | `bounded` | `0` | `414` | `0` | `true` | `true` |
+  | `1920x1080` | `bounded` | `0` | `496.8` | `0` | `true` | `true` |
+  | `1366x768` | `bounded` | `0` | `287` | `0` | `true` | `true` |
+  | `1000x700` | `flow` | `639` | `322` | `0` | `false (bottom scroll; visible at top: 565 <= 700)` | `true` |
+- Saved dark screenshots `live_1366x650.png` and `live_1280x720.png` under `data\test_outputs\viewport4\`; verified layout visually (unclipped 4-tile stat row at `1366x650` with single `html` scroll; bounded single-screen fit at `1280x720`).
+
 ### Entry 151 — Viewport 4, step 2: apply min-height 720px media query in LiveMonitorPage.tsx
 - **What & Why:**
   - Updated `frontend/src/pages/LiveMonitorPage.tsx` (CSS classes only; no JS, no color/font/backend/other-page changes) using Tailwind's `lg:[@media(min-height:720px)]:` variant so the bounded viewport-fit layout activates only at `width >= 1024px` AND `height >= 720px`, while heights `< 720px` stay in natural flow (`shrink-0` video card & video container keeping `min-h-[240px]` and `max-h-[46vh]`, `h-[520px]` Live Event Timeline card matching `< lg`, single `html` scroll).
