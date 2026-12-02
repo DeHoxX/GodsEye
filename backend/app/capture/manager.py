@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import threading
+import time
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 from typing import TYPE_CHECKING
@@ -32,6 +34,7 @@ class _ManagedSource:
     config: SourceRuntimeConfig
     capture: CaptureWorker | None = None
     pipeline: PerceptionPipeline | None = None
+    started_at: str | None = None
 
 
 class SourceManager:
@@ -112,10 +115,17 @@ class SourceManager:
             driver_fourcc=cap.driver_fourcc if (cap is not None and is_connected and cfg.kind == "webcam") else None,
             driver_exposure=cap.driver_exposure if (cap is not None and is_connected and cfg.kind == "webcam") else None,
             driver_auto_exposure=cap.driver_auto_exposure if (cap is not None and is_connected and cfg.kind == "webcam") else None,
+            started_at=entry.started_at if (cap is not None and state != "stopped") else None,
         )
 
     def _start_workers_locked(self, entry: _ManagedSource) -> None:
         self._stop_workers_locked(entry)
+        started_ms = int(time.time() * 1000)
+        entry.started_at = (
+            datetime.fromtimestamp(started_ms / 1000.0, tz=timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z")
+        )
         capture = CaptureWorker(entry.config)
         pipeline = PerceptionPipeline(
             entry.config,
@@ -131,6 +141,7 @@ class SourceManager:
         capture.start()
 
     def _stop_workers_locked(self, entry: _ManagedSource) -> None:
+        entry.started_at = None
         if entry.pipeline is not None:
             entry.pipeline.stop()
             entry.pipeline = None

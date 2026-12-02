@@ -57,6 +57,7 @@ export interface SourceItem {
   driver_fourcc?: string | null;
   driver_exposure?: number | null;
   driver_auto_exposure?: number | null;
+  started_at?: string | null;
 }
 
 export interface SourceCreatePayload {

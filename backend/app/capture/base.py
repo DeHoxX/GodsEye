@@ -205,6 +205,7 @@ class SourcePublic(BaseModel):
     driver_fourcc: str | None = None
     driver_exposure: float | None = None
     driver_auto_exposure: float | None = None
+    started_at: str | None = None
 
 
 class HealthResponse(BaseModel):

@@ -29,7 +29,7 @@ def _seed_timeline_rows(db_path: Path, source_id: str, event_count: int = 35) ->
     now_ms = int(time.time() * 1000)
     for i in range(event_count):
         ev_id = f"step1-ev-{i:03d}"
-        ts_ms = now_ms - i * 1000
+        ts_ms = now_ms + i * 10
         label = f"person #{(i % 4) + 1} entered scene"
         conn.execute(
             """
@@ -138,11 +138,15 @@ def test_live_timeline_single_scroll_and_no_blank_band(tmp_path: Path, monkeypat
         )
         assert st == 201
         source_id = src["id"]
+        # Wait until live source reaches connected state so Step 4's current-run timeline displays seeded events
+        conn_deadline = time.time() + 15.0
+        while time.time() < conn_deadline:
+            _, srcs = _api_json("GET", f"{base_url}/api/sources")
+            row = next((s for s in srcs if s["id"] == source_id), None)
+            if row and row["state"] == "connected":
+                break
+            time.sleep(0.2)
         _seed_timeline_rows(db_path, source_id, event_count=35)
-        # Keep started_at present if Step 4 runs too; keep source connected or verify pre-filter seed:
-        # Here we keep source stopped ONLY if timeline still displays events; wait: Step 4 hides pre-run events unless started_at is null or matched.
-        # Ensure events share current timestamp >= started_at and source stays connected briefly or test checks seeded run.
-        _api_json("POST", f"{base_url}/api/sources/{source_id}/stop")
 
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
