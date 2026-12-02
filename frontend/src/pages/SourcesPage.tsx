@@ -188,15 +188,15 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           : "C:\\Videos\\camera-clip.mp4";
 
   return (
-    <div className="mx-auto min-h-screen max-w-4xl space-y-6 p-6 sm:p-10">
-      <div className="flex items-center justify-between gap-3">
+    <div className="mx-auto min-h-screen max-w-4xl space-y-6 px-4 py-12 md:py-16">
+      <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-4">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             onNavigate("/");
           }}
-          className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
         >
           <ArrowLeft className="size-3.5" />
           Back to Live Monitor
@@ -208,21 +208,21 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               e.preventDefault();
               onNavigate("/");
             }}
-            className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+            className="inline-flex h-7 items-center rounded-lg border border-border bg-card px-2.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted"
           >
             Live View
           </a>
-          <span className="font-mono text-xs text-[var(--text-secondary)]">
+          <span className="font-mono text-xs text-muted-foreground">
             {sources.length} {sources.length === 1 ? "source" : "sources"}
           </span>
         </div>
       </div>
 
-      <div className="border-b border-[var(--border-subtle)] pb-4">
-        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+      <div className="space-y-1">
+        <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
           Video Sources
         </h1>
-        <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+        <p className="text-sm text-muted-foreground">
           Connect a webcam, video file, IP camera / RTSP feed, or web stream URL. Passwords stay masked in all views.
         </p>
       </div>
@@ -230,10 +230,9 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Source Form */}
         <Card className="p-5 lg:col-span-5">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            <h2 className="text-sm font-semibold text-foreground">
               {editingId ? "Edit Source" : "Connect Video Source"}
             </h2>
             {editingId && (
@@ -245,7 +244,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                 Display Name
               </label>
               <input
@@ -253,19 +252,19 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-3 text-sm text-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                   Source Type
                 </label>
                 <select
                   value={sourceMode}
                   onChange={(e) => handleModeChange(e.target.value as UiSourceMode)}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-2.5 text-sm text-foreground focus:border-brand-accent focus:outline-none"
                 >
                   <option value="webcam">Local webcam</option>
                   <option value="rtsp">IP camera / RTSP</option>
@@ -275,7 +274,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                   Frame Skip
                 </label>
                 <input
@@ -284,13 +283,13 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   max={30}
                   value={frameSkip}
                   onChange={(e) => setFrameSkip(Number(e.target.value))}
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-3 font-mono text-sm text-foreground focus:border-brand-accent focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+              <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                 {uriLabel}
               </label>
               <input
@@ -299,13 +298,13 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                 value={uri}
                 onChange={(e) => setUri(e.target.value)}
                 placeholder={uriPlaceholder}
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 items-center gap-3">
               <div>
-                <label className="mb-1 block font-mono text-[11px] text-[var(--text-secondary)] uppercase">
+                <label className="mb-1 block font-mono text-[11px] text-muted-foreground uppercase">
                   Target FPS (Optional)
                 </label>
                 <input
@@ -316,16 +315,16 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                   value={targetFps}
                   onChange={(e) => setTargetFps(e.target.value)}
                   placeholder="Native"
-                  className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  className="h-9 w-full rounded-lg border border-line-strong bg-surface-input px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
                 />
               </div>
               {sourceMode === "file" && (
-                <label className="mt-5 flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
+                <label className="mt-5 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                   <input
                     type="checkbox"
                     checked={loopFile}
                     onChange={(e) => setLoopFile(e.target.checked)}
-                    className="size-4 accent-[var(--accent-primary)]"
+                    className="size-4 accent-brand-accent"
                   />
                   Loop video file
                 </label>
@@ -341,7 +340,6 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           </form>
         </Card>
 
-        {/* Source List */}
         <div className="space-y-3 lg:col-span-7">
           {sources.length === 0 ? (
             <EmptyStateCard
@@ -352,30 +350,31 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
           ) : (
             sources.map((src) => {
               const isLive = src.state === "connected";
+              const isErr = src.state === "error";
               return (
                 <Card key={src.id} interactive className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Video className="size-4 text-[var(--accent-primary)]" />
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                        <Video className="size-4 text-rust dark:text-brand-accent" />
+                        <h3 className="text-sm font-semibold text-foreground">
                           {src.name}
                         </h3>
-                        <Badge tone={isLive ? "emerald" : "surface"}>
+                        <Badge tone={isLive ? "success" : isErr ? "destructive" : "surface"}>
                           {src.state.toUpperCase()}
                         </Badge>
                         <Badge tone="outline">{src.kind.toUpperCase()}</Badge>
                       </div>
 
-                      <p className="mt-1.5 break-all font-mono text-xs text-[var(--text-secondary)]">
+                      <p className="mt-1.5 break-all font-mono text-xs text-muted-foreground">
                         {maskUriPassword(src.uri)}
                       </p>
 
-                      <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                      <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-muted-foreground">
                         <span>Skip: {src.frame_skip}</span>
                         <span>Cap: {src.capture_fps.toFixed(1)} fps</span>
                         <span>Det: {src.detection_fps.toFixed(1)} fps</span>
-                        <span className="text-[var(--accent-bright)]">
+                        <span className="text-rust dark:text-brand-accent">
                           Tracks: {src.active_tracks}
                         </span>
                       </div>
@@ -384,7 +383,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                           src.driver_fourcc != null ||
                           src.driver_exposure != null ||
                           src.driver_auto_exposure != null) && (
-                          <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10px] text-[var(--text-secondary)]">
+                          <div className="mt-1 flex flex-wrap gap-3 font-mono text-[10px] text-muted-foreground">
                             <span>Driver FPS: {src.driver_fps ?? "—"}</span>
                             <span>FOURCC: {src.driver_fourcc ?? "—"}</span>
                             <span>Exp: {src.driver_exposure ?? "—"}</span>
@@ -392,7 +391,7 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                           </div>
                         )}
                       {src.last_error && (
-                        <p className="mt-1.5 font-mono text-[11px] text-[var(--accent-bright)]">
+                        <p className="mt-1.5 font-mono text-[11px] text-destructive">
                           Last notice: {maskUriPassword(src.last_error)}
                         </p>
                       )}

@@ -1,111 +1,332 @@
 /*
- * GodsEyE Design Tokens & Surfaces
- * Rebuilt to match Arch-Nemesis geometry, typography, hairlines, and motion
- * using exclusively the GodsEyE green palette.
+ * Arch-Nemesis Design Tokens for GodsEyE (dark default + html.light).
+ * Mirrors reference/arch-nemesis/apps/web/src/app/globals.css verbatim.
  */
 
-:root {
-  /* Core Green Palette — Deep Canvas & Elevated Panels */
-  --bg-canvas: #04120c;
-  --bg-panel: #0a2418;
-  --bg-surface: #0f3320;
-  --bg-elevated: #0f3320;
-
-  /* Green Accents */
-  --accent-primary: #10b981;
-  --accent-bright: #22c55e;
-
-  /* High-Contrast Mint/Green Ink Hierarchy */
-  --text-primary: #ecfdf5;
-  --text-secondary: #86efac;
-  --text-muted: #86efac;
-  --text-on-accent: #04120c;
-
-  /* Restrained Hairline Borders & Focus Rings */
-  --border-subtle: rgba(134, 239, 172, 0.12);
-  --border-strong: rgba(134, 239, 172, 0.24);
-  --border-focus: rgba(16, 185, 129, 0.6);
-
-  /* Card & Control Elevation */
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.28), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
-
-  /* Layout & Spacing Tokens (Arch-Nemesis shell geometry) */
-  --sidebar-width: 256px;
-  --sidebar-min-width: 240px;
-  --sidebar-max-width: 420px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --radius-pill: 9999px;
-
-  /* Typography */
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-display: "Anton", "Plus Jakarta Sans", sans-serif;
-
-  /* Motion */
-  --ease-studio: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-enter: 260ms;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-lg: 10px;
-  --radius-xl: 14px;
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-  --font-display: var(--font-display);
-  --color-canvas: var(--bg-canvas);
-  --color-panel: var(--bg-panel);
-  --color-surface: var(--bg-surface);
-  --color-elevated: var(--bg-elevated);
-  --color-accent: var(--accent-primary);
-  --color-bright: var(--accent-bright);
-  --color-ink: var(--text-primary);
-  --color-ink-secondary: var(--text-secondary);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-page-bg: var(--page-bg);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-card-bg: var(--card-bg);
+  --color-card-elevated: var(--card-elevated);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-accent-hover: var(--brand-accent-hover);
+  --color-brand-accent-ink: var(--brand-accent-ink);
+  --font-sans: var(--font-plus-jakarta);
+  --font-mono: var(--font-jetbrains-mono);
+  --font-heading: var(--font-plus-jakarta);
+  --font-anton: var(--font-anton);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-surface: var(--surface);
+  --color-surface-input: var(--surface-input);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-hover: var(--hover);
+  --color-input-border: var(--input-border);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-rust: var(--rust);
+  --color-flow-canvas-bg: var(--flow-canvas-bg);
+  --color-flow-pattern-dots: var(--flow-pattern-dots);
+  --color-edge-stroke: var(--edge-stroke);
+}
+
+:root {
+  --font-plus-jakarta: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-jetbrains-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-anton: "Anton", "Plus Jakarta Sans", sans-serif;
+
+  --page-bg: #111111;
+  --sidebar-bg: #0d0d0d;
+  --card-bg: #18181b;
+  --card-elevated: #1f1f23;
+  --brand-accent: #b7c6c2;
+  --brand-accent-hover: #a3b5b0;
+  --brand-accent-ink: #111111;
+
+  --background: #111111;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #b7c6c2;
+  --primary-foreground: #111111;
+  --secondary: #222226;
+  --secondary-foreground: #fafafa;
+  --muted: #222226;
+  --muted-foreground: #a1a1aa;
+  --accent: #222226;
+  --accent-foreground: #fafafa;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #a1a1aa;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  --sidebar: #0d0d0d;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #b7c6c2;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: #222226;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.10);
+  --sidebar-ring: #a1a1aa;
+  --surface: #151517;
+  --surface-input: #161618;
+  --surface-elevated: #1f1f23;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --hover: #1f1f23;
+  --input-border: rgba(255, 255, 255, 0.10);
+  --text-muted: #a1a1aa;
+  --text-subtle: #71717a;
+  --rust: #B94E25;
+  --flow-canvas-bg: #151517;
+  --flow-pattern-dots: rgba(255, 255, 255, 0.06);
+  --edge-stroke: #a1a1aa;
+  --block-edge-highlight: #2dd4bf;
+  --block-edge-removed: #f43f5e;
+
+  /* Arch-Nemesis status semantics (ContactDialog / PatchCard / Alert / ConfirmDropModal) */
+  --status-success: oklch(0.765 0.177 163.223);
+  --status-success-bg: oklch(0.696 0.17 162.48 / 10%);
+  --status-success-border: oklch(0.696 0.17 162.48 / 30%);
+  --status-warning: oklch(0.828 0.189 84.429);
+  --status-warning-bg: oklch(0.769 0.188 70.08 / 10%);
+  --status-warning-border: oklch(0.769 0.188 70.08 / 30%);
+  --status-error-bg: oklch(0.704 0.191 22.216 / 10%);
+  --status-error-border: oklch(0.704 0.191 22.216 / 40%);
+}
+
+.dark {
+  color-scheme: dark;
+  --page-bg: #111111;
+  --sidebar-bg: #0d0d0d;
+  --card-bg: #18181b;
+  --card-elevated: #1f1f23;
+  --brand-accent: #b7c6c2;
+  --brand-accent-hover: #a3b5b0;
+  --brand-accent-ink: #111111;
+
+  --background: #111111;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #b7c6c2;
+  --primary-foreground: #111111;
+  --secondary: #222226;
+  --secondary-foreground: #fafafa;
+  --muted: #222226;
+  --muted-foreground: #a1a1aa;
+  --accent: #222226;
+  --accent-foreground: #fafafa;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: rgba(255, 255, 255, 0.10);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #a1a1aa;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: #0d0d0d;
+  --sidebar-foreground: #fafafa;
+  --sidebar-primary: #b7c6c2;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: #222226;
+  --sidebar-accent-foreground: #fafafa;
+  --sidebar-border: rgba(255, 255, 255, 0.10);
+  --sidebar-ring: #a1a1aa;
+  --surface: #151517;
+  --surface-input: #161618;
+  --surface-elevated: #1f1f23;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --hover: #1f1f23;
+  --input-border: rgba(255, 255, 255, 0.10);
+  --text-muted: #a1a1aa;
+  --text-subtle: #71717a;
+  --rust: #B94E25;
+  --flow-canvas-bg: #151517;
+  --flow-pattern-dots: rgba(255, 255, 255, 0.06);
+  --edge-stroke: #a1a1aa;
+  --block-edge-highlight: #2dd4bf;
+  --block-edge-removed: #f43f5e;
+
+  --status-success: oklch(0.765 0.177 163.223);
+  --status-success-bg: oklch(0.696 0.17 162.48 / 10%);
+  --status-success-border: oklch(0.696 0.17 162.48 / 30%);
+  --status-warning: oklch(0.828 0.189 84.429);
+  --status-warning-bg: oklch(0.769 0.188 70.08 / 10%);
+  --status-warning-border: oklch(0.769 0.188 70.08 / 30%);
+  --status-error-bg: oklch(0.704 0.191 22.216 / 10%);
+  --status-error-border: oklch(0.704 0.191 22.216 / 40%);
+}
+
+html.light {
+  color-scheme: light;
+  --page-bg: #F7F6F2;
+  --sidebar-bg: #F1F0EC;
+  --card-bg: #FFFFFF;
+  --card-elevated: #F1F0EC;
+  --brand-accent: #E87532;
+  --brand-accent-hover: #B94E25;
+  --brand-accent-ink: #171717;
+
+  --background: #F7F6F2;
+  --foreground: #171717;
+  --card: #FFFFFF;
+  --card-foreground: #171717;
+  --popover: #FFFFFF;
+  --popover-foreground: #171717;
+  --primary: #171717;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F1F0EC;
+  --secondary-foreground: #666666;
+  --muted: #F1F0EC;
+  --muted-foreground: #666666;
+  --accent: #F1F0EC;
+  --accent-foreground: #171717;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #E5E1D9;
+  --input: #FFFFFF;
+  --ring: #E87532;
+  --chart-1: #E87532;
+  --chart-2: #B94E25;
+  --chart-3: #171717;
+  --chart-4: #666666;
+  --chart-5: #E5E1D9;
+  --sidebar: #F1F0EC;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #E87532;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #F1F0EC;
+  --sidebar-accent-foreground: #666666;
+  --sidebar-border: #E5E1D9;
+  --sidebar-ring: #E87532;
+
+  --surface: #FFFFFF;
+  --surface-input: #FFFFFF;
+  --surface-elevated: #F1F0EC;
+  --line: #E5E1D9;
+  --line-strong: #D1CCC0;
+  --hover: #EBE8E1;
+  --input-border: #8C857B;
+  --text-muted: #666666;
+  --text-subtle: #666666;
+  --rust: #B94E25;
+  --flow-canvas-bg: #F7F6F2;
+  --flow-pattern-dots: #D1CCC0;
+  --edge-stroke: #8C857B;
+  --block-edge-highlight: #0d9488;
+  --block-edge-removed: #e11d48;
+
+  --status-success: oklch(0.508 0.118 165.612);
+  --status-success-bg: oklch(0.979 0.021 166.113);
+  --status-success-border: oklch(0.596 0.145 163.225 / 35%);
+  --status-warning: oklch(0.555 0.163 48.998);
+  --status-warning-bg: oklch(0.987 0.022 95.277);
+  --status-warning-border: oklch(0.666 0.179 58.318 / 35%);
+  --status-error-bg: oklch(0.577 0.245 27.325 / 10%);
+  --status-error-border: oklch(0.577 0.245 27.325 / 40%);
 }
 
 @layer base {
-  html {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    color-scheme: dark;
+  * {
+    border-color: var(--border);
   }
-
-  body {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+  html {
     font-family: var(--font-sans);
-    font-size: 16px;
-    font-weight: 400;
-    min-height: 100vh;
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
     margin: 0;
   }
-
-  * {
-    border-color: var(--border-subtle);
-  }
 }
 
-/* Arch-Nemesis Studio Dotted Grid Background */
 .studio-grid-bg {
-  background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.06) 0%, transparent 58%),
-    radial-gradient(rgba(134, 239, 172, 0.1) 1px, transparent 1px);
-  background-size: 100% 100%, 25px 25px;
+  background-color: var(--page-bg);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 25px 25px;
 }
 
-/* Arch-Nemesis Technical Wireframe Grid (32px) */
+html.light .studio-grid-bg {
+  background-color: var(--page-bg);
+  background-image: radial-gradient(rgba(23, 23, 23, 0.06) 1px, transparent 1px);
+  background-size: 25px 25px;
+}
+
 .page-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(16, 185, 129, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
-/* Slim Scrollbar matching Arch-Nemesis */
+html.light .page-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(23, 23, 23, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 23, 23, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+html.light .sidebar-scrollbar {
+  scrollbar-color: rgba(23, 23, 23, 0.2) transparent;
+}
+
 .sidebar-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -116,19 +337,22 @@
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(16, 185, 129, 0.25);
+  background-color: rgba(255, 255, 255, 0.2);
   border-radius: 9999px;
 }
 
-.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.45);
+html.light .sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(23, 23, 23, 0.2);
 }
 
-/* Studio Entrance Animation */
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+
 @keyframes studioFadeUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -137,11 +361,13 @@
 }
 
 .animate-studio-fade-up {
-  animation: studioFadeUp var(--duration-enter) var(--ease-studio) both;
+  animation: studioFadeUp 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-studio-fade-up {
-    animation: none;
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
   }
 }

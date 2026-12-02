@@ -205,14 +205,14 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
   return (
     <div className="relative min-h-screen w-full px-4 py-12 md:py-16">
       <div className="relative mx-auto flex w-full max-w-3xl flex-col space-y-6">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)]/40 pb-4">
+        <div className="flex items-center justify-between border-b border-border/40 pb-4">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               onNavigate?.("/");
             }}
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
           >
             <ArrowLeft className="size-3.5" />
             Back to Live Monitor
@@ -224,31 +224,31 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                 e.preventDefault();
                 onNavigate?.("/sources");
               }}
-              className="inline-flex h-7 items-center rounded-[10px] border border-[var(--border-subtle)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface)]/70"
+              className="inline-flex h-7 items-center rounded-lg border border-border bg-card px-2.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted"
             >
               Sources
             </a>
-            <span className="font-mono text-xs text-[var(--text-secondary)]">
+            <span className="font-mono text-xs text-muted-foreground">
               {events.length} events · {descriptions.length} notes
             </span>
           </div>
         </div>
 
         <div className="space-y-1">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+          <h1 className="font-heading text-2xl md:text-3xl font-bold tracking-tight text-foreground">
             Events &amp; Search
           </h1>
-          <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">
+          <p className="text-sm text-muted-foreground">
             Ask questions across recorded footage with verified citations, or filter object detections directly.
           </p>
         </div>
 
       {/* Ask the Video Chat Panel */}
       <Card className="p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2">
-            <MessageSquare className="size-4 text-[var(--accent-primary)]" />
-            <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            <MessageSquare className="size-4 text-rust dark:text-brand-accent" />
+            <h2 className="text-base font-semibold text-foreground">
               Ask the Video
             </h2>
             <Badge tone="surface">
@@ -259,8 +259,8 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
         </div>
 
         {providerUnhealthy && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--bg-canvas)]/70 px-3.5 py-2.5 font-mono text-xs text-[var(--text-primary)]">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--accent-bright)]" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3.5 py-2.5 font-mono text-xs text-foreground">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-[var(--status-warning)]" />
             <span>
               Active VLM provider is unhealthy ({health?.vlm_detail || "configure API key in backend/.env"}). Queries with zero matching evidence will still respond safely without calling the model.
             </span>
@@ -270,13 +270,13 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
         <form onSubmit={handleChatFormSubmit} className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[240px] flex-1">
-              <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--accent-primary)]" />
+              <Sparkles className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-rust dark:text-brand-accent" />
               <input
                 type="text"
                 value={chatQuestion}
                 onChange={(e) => setChatQuestion(e.target.value)}
                 placeholder='Ask anything (e.g. "when did someone enter the room?" or "last 5 minutes")...'
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input pr-3 pl-9 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
 
@@ -284,7 +284,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               aria-label="Chat source filter"
               value={chatSourceId}
               onChange={(e) => setChatSourceId(e.target.value)}
-              className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              className="h-9 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             >
               <option value="">All Sources</option>
               {sources.map((s) => (
@@ -298,7 +298,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               aria-label="Chat time range"
               value={chatRange}
               onChange={(e) => setChatRange(e.target.value as ChatRangePreset)}
-              className="h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              className="h-9 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             >
               <option value="all">All Recorded Time</option>
               <option value="5m">Last 5 minutes</option>
@@ -326,19 +326,19 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                 type="datetime-local"
                 value={chatFromLocal}
                 onChange={(e) => setChatFromLocal(e.target.value)}
-                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+                className="h-8 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
               />
               <input
                 type="datetime-local"
                 value={chatToLocal}
                 onChange={(e) => setChatToLocal(e.target.value)}
-                className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+                className="h-8 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+            <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
               Quick Prompts:
             </span>
             {[
@@ -350,7 +350,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                 key={sampleQ}
                 type="button"
                 onClick={() => void submitChatQuestion(sampleQ)}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-brand-accent hover:text-foreground cursor-pointer"
               >
                 {sampleQ}
               </button>
@@ -361,18 +361,18 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
         {chatError && <ErrorBanner message={chatError} onDismiss={() => setChatError(null)} />}
 
         {chatLoading ? (
-          <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)] p-4">
-            <div className="flex items-center gap-2 font-mono text-xs text-[var(--accent-bright)]">
+          <div className="space-y-2 rounded-lg border border-border bg-surface p-4">
+            <div className="flex items-center gap-2 font-mono text-xs text-rust dark:text-brand-accent">
               <Loader2 className="size-4 animate-spin" />
               Searching FTS5 logs and grounding answer against retrieved events...
             </div>
-            <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--bg-elevated)]" />
-            <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--bg-elevated)]" />
+            <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-1/2 animate-pulse rounded bg-muted" />
           </div>
         ) : chatResult ? (
-          <div className="space-y-3 rounded-lg border border-[var(--accent-primary)]/50 bg-[var(--bg-panel)] p-4">
+          <div className="space-y-3 rounded-lg border border-brand-accent/60 bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+              <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
                 Grounded Response
               </span>
               {chatResult.degraded ? (
@@ -382,16 +382,16 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               ) : chatResult.citations.length === 0 ? (
                 <Badge tone="surface">No Matching Evidence · Non-AI</Badge>
               ) : (
-                <Badge tone="emerald">Deterministic Event Log · Non-AI</Badge>
+                <Badge tone="success">Deterministic Event Log · Non-AI</Badge>
               )}
             </div>
-            <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+            <p className="text-sm leading-relaxed text-foreground">
               {chatResult.answer}
             </p>
 
             {chatResult.citations.length > 0 ? (
-              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                <div className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+              <div className="space-y-2 border-t border-border/60 pt-3">
+                <div className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
                   Verified Citations ({chatResult.citations.length}) — click to inspect in timeline
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -401,28 +401,28 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                       data-testid="chat-citation-chip"
                       type="button"
                       onClick={() => void handleJumpToCitation(cit)}
-                      className="flex items-start gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5 text-left transition-colors hover:border-[var(--accent-bright)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                      className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-2.5 text-left transition-colors hover:border-brand-accent/60 hover:bg-card-elevated cursor-pointer"
                     >
                       {cit.thumbnail_url ? (
                         <img
                           src={cit.thumbnail_url}
                           alt={cit.text}
-                          className="h-14 w-20 shrink-0 rounded border border-[var(--border-subtle)] object-cover"
+                          className="h-14 w-20 shrink-0 rounded border border-border object-cover"
                         />
                       ) : (
-                        <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] font-mono text-[10px] text-[var(--text-secondary)]">
+                        <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded border border-border bg-page-bg font-mono text-[10px] text-muted-foreground">
                           No img
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <Badge tone="lime">{cit.type}</Badge>
-                          <ArrowUpRight className="size-3.5 shrink-0 text-[var(--accent-bright)]" />
+                          <Badge tone="accent">{cit.type}</Badge>
+                          <ArrowUpRight className="size-3.5 shrink-0 text-rust dark:text-brand-accent" />
                         </div>
-                        <p className="mt-1 line-clamp-2 text-xs font-medium text-[var(--text-primary)]">
+                        <p className="mt-1 line-clamp-2 text-xs font-medium text-foreground">
                           {cit.text}
                         </p>
-                        <div className="mt-1 truncate font-mono text-[10px] text-[var(--text-secondary)]">
+                        <div className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
                           {new Date(cit.timestamp).toLocaleString()} · {cit.id.slice(0, 8)}
                         </div>
                       </div>
@@ -431,13 +431,13 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="font-mono text-[11px] text-[var(--text-secondary)]">
+              <div className="font-mono text-[11px] text-muted-foreground">
                 Citations: 0 (no matching evidence cited).
               </div>
             )}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-5 text-center font-mono text-xs text-[var(--text-secondary)]">
+          <div className="rounded-lg border border-dashed border-border px-4 py-5 text-center font-mono text-xs text-muted-foreground">
             Ask a natural-language question above to query recorded detections and AI scene logs with verified ID citations.
           </div>
         )}
@@ -450,13 +450,13 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[220px] flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--text-secondary)]" />
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search FTS5 keywords (e.g. person, bag, zone, wooden floor)..."
-                className="h-9 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] pr-3 pl-9 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-bright)] focus:outline-none"
+                className="h-9 w-full rounded-lg border border-line-strong bg-surface-input pr-3 pl-9 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent focus:outline-none"
               />
             </div>
             <Button type="submit" disabled={loading}>
@@ -469,7 +469,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
             <select
               value={sourceId}
               onChange={(e) => setSourceId(e.target.value)}
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono text-xs text-[var(--text-primary)]"
+              className="h-8 rounded-lg border border-line-strong bg-surface-input px-2 font-mono text-xs text-foreground"
             >
               <option value="">All Sources</option>
               {sources.map((s) => (
@@ -484,7 +484,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
               placeholder="Event type..."
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              className="h-8 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
             />
 
             <input
@@ -495,7 +495,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               value={minConfidence}
               onChange={(e) => setMinConfidence(e.target.value)}
               placeholder="Min conf (0..1)"
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 font-mono text-xs text-[var(--text-primary)]"
+              className="h-8 rounded-lg border border-line-strong bg-surface-input px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground"
             />
 
             <input
@@ -503,7 +503,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               value={fromLocal}
               onChange={(e) => setFromLocal(e.target.value)}
               title="From date/time"
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+              className="h-8 rounded-lg border border-line-strong bg-surface-input px-2 font-mono text-[11px] text-foreground"
             />
 
             <input
@@ -511,7 +511,7 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               value={toLocal}
               onChange={(e) => setToLocal(e.target.value)}
               title="To date/time"
-              className="h-8 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 font-mono text-[11px] text-[var(--text-primary)]"
+              className="h-8 rounded-lg border border-line-strong bg-surface-input px-2 font-mono text-[11px] text-foreground"
             />
           </div>
         </form>
@@ -552,28 +552,28 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                 className={[
                   "flex flex-col justify-between p-4",
                   highlightedId === ev.id
-                    ? "ring-2 ring-[var(--accent-bright)] bg-[var(--bg-elevated)]"
+                    ? "ring-2 ring-brand-accent bg-card-elevated"
                     : "",
                 ].join(" ")}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <Badge tone={ev.module_id.startsWith("core") ? "surface" : "lime"}>
+                    <Badge tone={ev.module_id.startsWith("core") ? "surface" : "accent"}>
                       {ev.event_type}
                     </Badge>
-                    <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                    <span className="font-mono text-[10px] text-muted-foreground">
                       {new Date(ev.timestamp_ms).toLocaleString()}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">
+                  <p className="mt-2 text-sm font-semibold text-foreground">
                     {ev.label}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap gap-2 font-mono text-[11px] text-[var(--text-secondary)]">
+                  <div className="mt-1.5 flex flex-wrap gap-2 font-mono text-[11px] text-muted-foreground">
                     <span>{sourceNameMap[ev.source_id] ?? ev.source_id}</span>
                     <span>·</span>
                     <span>{ev.module_id}</span>
                     <span>·</span>
-                    <span className="text-[var(--accent-bright)]">
+                    <span className="text-foreground font-semibold">
                       {(ev.confidence * 100).toFixed(0)}%
                     </span>
                   </div>
@@ -583,14 +583,14 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewUrl(ev.evidence_url)}
-                    className="group relative mt-3 overflow-hidden rounded-lg border border-[var(--border-subtle)] cursor-pointer"
+                    className="group relative mt-3 overflow-hidden rounded-lg border border-border cursor-pointer"
                   >
                     <img
                       src={ev.evidence_url}
                       alt={ev.label}
                       className="h-36 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                     />
-                    <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)]/90 px-2 py-0.5 font-mono text-[10px] text-[var(--text-primary)]">
+                    <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md border border-line-strong bg-card/90 px-2 py-0.5 font-mono text-[10px] text-foreground">
                       <Image className="size-3" /> Keyframe
                     </span>
                   </button>
@@ -614,25 +614,25 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
               className={[
                 "p-4",
                 highlightedId === desc.id
-                  ? "ring-2 ring-[var(--accent-bright)] bg-[var(--bg-elevated)]"
+                  ? "ring-2 ring-brand-accent bg-card-elevated"
                   : "",
               ].join(" ")}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Badge tone="emerald">
+                  <Badge tone="success">
                     {desc.provider} / {desc.model}
                   </Badge>
-                  <span className="font-mono text-xs text-[var(--text-secondary)]">
+                  <span className="font-mono text-xs text-muted-foreground">
                     {sourceNameMap[desc.source_id] ?? desc.source_id} · {desc.latency_ms} ms
                   </span>
                 </div>
                 <AIDisclaimerBadge text={desc.disclaimer} />
               </div>
-              <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-primary)]">
+              <p className="mt-2.5 text-sm leading-relaxed text-foreground">
                 {desc.summary}
               </p>
-              <div className="mt-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              <div className="mt-2 font-mono text-[11px] text-muted-foreground">
                 {new Date(desc.timestamp_ms).toLocaleString()}
               </div>
             </Card>
@@ -643,11 +643,11 @@ export const EventsSearchPage: React.FC<EventsSearchPageProps> = ({
       {/* Thumbnail Lightbox */}
       {previewUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--bg-canvas)]/90 p-6 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/80 p-6"
           onClick={() => setPreviewUrl(null)}
         >
           <div
-            className="max-w-3xl rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel)] p-3"
+            className="max-w-3xl rounded-xl border border-border bg-card p-3 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <img

@@ -1,6 +1,7 @@
 import React from "react";
 import { Cpu, Menu, PanelLeft, Sparkles } from "lucide-react";
 import type { HealthInfo, SourceItem } from "../../types/api";
+import { ThemeToggle } from "../ui/ThemeToggle";
 import { NavRoute, Sidebar } from "./Sidebar";
 
 interface AppShellProps {
@@ -35,9 +36,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const vlmHealthy = health?.vlm_status === "healthy";
+  const vlmUnhealthy = health?.vlm_status === "unhealthy";
 
   return (
-    <div className="flex min-h-screen w-full bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="relative flex min-h-screen w-full bg-page-bg text-foreground">
       <Sidebar
         currentRoute={currentRoute}
         onNavigate={onNavigate}
@@ -59,7 +61,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onClick={onToggleSidebarCollapsed}
           title="Open navigation sidebar"
           aria-label="Toggle navigation sidebar"
-          className="fixed top-3 left-3 z-40 hidden size-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)]/95 text-[var(--text-secondary)] backdrop-blur-sm transition-colors hover:border-[var(--accent-primary)]/60 hover:text-[var(--text-primary)] md:flex cursor-pointer"
+          className="fixed top-3 left-3 z-40 hidden size-8 items-center justify-center rounded-lg border border-border/60 bg-sidebar-bg text-muted-foreground shadow-md transition-colors hover:bg-card hover:text-foreground md:flex cursor-pointer"
         >
           <PanelLeft className="size-4" />
         </button>
@@ -70,52 +72,99 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClick={() => onSetMobileMenuOpen(true)}
         title="Open navigation menu"
         aria-label="Toggle mobile navigation menu"
-        className="fixed top-3 left-3 z-40 flex size-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)]/95 text-[var(--text-secondary)] backdrop-blur-sm transition-colors hover:border-[var(--accent-primary)]/60 hover:text-[var(--text-primary)] md:hidden cursor-pointer"
+        className="fixed top-3 left-3 z-40 flex size-8 items-center justify-center rounded-lg border border-border/60 bg-sidebar-bg text-muted-foreground shadow-md transition-colors hover:bg-card hover:text-foreground md:hidden cursor-pointer"
       >
         <Menu className="size-4" />
       </button>
 
-      {/* Fixed top-right compact runtime status pill matching Arch-Nemesis top-3 right-3 */}
-      <div className="fixed top-3 right-3 z-40 flex h-8 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-panel)]/95 px-2.5 font-mono text-[11px] text-[var(--text-secondary)] backdrop-blur-sm">
-        <Cpu className="size-3.5 text-[var(--accent-primary)]" />
-        <span className="hidden sm:inline">
-          {health ? `${health.device.toUpperCase()} · ${health.yolo_model}` : "Connecting..."}
-        </span>
-        <span className="text-[var(--text-secondary)]/75" aria-hidden="true">|</span>
-        <Sparkles
-          className={[
-            "size-3.5",
-            vlmHealthy ? "text-[var(--accent-bright)]" : "text-[var(--text-secondary)]",
-          ].join(" ")}
-        />
-        <span className={vlmHealthy ? "text-[var(--accent-bright)]" : ""}>
-          VLM: {health?.vlm_provider ?? "gemini"} ({health?.vlm_status ?? "checking"})
-        </span>
+      {/* Fixed top-right ThemeToggle + runtime status pill matching Arch-Nemesis top-3 right-3 */}
+      <div className="fixed top-3 right-3 z-40 flex items-center gap-2">
+        <div className="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 font-mono text-[11px] text-muted-foreground">
+          <Cpu className="size-3.5 text-rust dark:text-brand-accent" />
+          <span className="hidden sm:inline">
+            {health ? `${health.device.toUpperCase()} · ${health.yolo_model}` : "Connecting..."}
+          </span>
+          <span className="text-muted-foreground/75" aria-hidden="true">|</span>
+          <Sparkles
+            className={[
+              "size-3.5",
+              vlmHealthy
+                ? "text-[var(--status-success)]"
+                : vlmUnhealthy
+                  ? "text-destructive"
+                  : "text-muted-foreground",
+            ].join(" ")}
+          />
+          <span
+            className={
+              vlmHealthy
+                ? "text-[var(--status-success)]"
+                : vlmUnhealthy
+                  ? "text-destructive"
+                  : ""
+            }
+          >
+            VLM: {health?.vlm_provider ?? "gemini"} ({health?.vlm_status ?? "checking"})
+          </span>
+        </div>
+        <ThemeToggle />
       </div>
 
-      <main className="studio-grid-bg relative min-w-0 flex-1 overflow-x-hidden">
+      <main className="studio-grid-bg relative isolate min-w-0 flex-1 overflow-x-hidden">
         <div className="page-grid-bg pointer-events-none absolute inset-0 opacity-60" />
 
-        {/* Architectural corner circuit traces (Arch-Nemesis signature motif in emerald) */}
-        <svg
-          className="pointer-events-none fixed top-0 left-0 z-0 h-56 w-56 opacity-20"
-          viewBox="0 0 220 220"
-          fill="none"
+        {/* Architectural corner circuit traces matching Arch-Nemesis StudioCornerCircuits */}
+        <div
           aria-hidden="true"
+          data-studio-bg="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
         >
-          <path d="M0 78H68L92 54V0" stroke="var(--accent-primary)" strokeWidth="1" />
-          <path d="M0 128H92L128 92V0" stroke="var(--border-strong)" strokeWidth="1" />
-        </svg>
+          <svg
+            className="absolute top-0 left-0 text-line-strong dark:text-white/[0.14]"
+            width="340"
+            height="260"
+            viewBox="0 0 340 260"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M 210 0 L 210 50 Q 210 65 199 76 L 121 154 Q 110 165 95 165 L 0 165"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+            <path
+              d="M 105 0 L 105 70 Q 105 85 90 85 L 0 85"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+            <path
+              d="M 300 0 L 300 20 Q 300 35 289 46 L 249 86 Q 238 97 223 97 L 170 97"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+          </svg>
 
-        <svg
-          className="pointer-events-none fixed right-0 bottom-0 z-0 h-56 w-56 opacity-20"
-          viewBox="0 0 220 220"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path d="M220 142H152L128 166V220" stroke="var(--accent-primary)" strokeWidth="1" />
-          <path d="M220 92H128L92 128V220" stroke="var(--border-strong)" strokeWidth="1" />
-        </svg>
+          <svg
+            className="absolute right-0 bottom-0 text-line-strong dark:text-white/[0.14]"
+            width="340"
+            height="260"
+            viewBox="0 0 340 260"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M 340 60 L 295 105 Q 284 116 284 131 L 284 185 Q 284 200 269 200 L 80 200"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+            <path
+              d="M 340 120 L 315 145 Q 304 156 304 171 L 304 235 Q 304 250 289 250 L 170 250"
+              stroke="currentColor"
+              strokeWidth="1"
+            />
+            <path d="M 250 200 L 210 200" stroke="currentColor" strokeWidth="1" />
+          </svg>
+        </div>
 
         <div className="animate-studio-fade-up relative z-10 min-h-screen">{children}</div>
       </main>

@@ -12,12 +12,9 @@ export const Card: React.FC<CardProps> = ({
   ...props
 }) => (
   <div
-    style={{ boxShadow: "var(--shadow-card)" }}
     className={[
-      "rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-panel)] text-[var(--text-primary)] shadow-sm transition-colors duration-200",
-      interactive
-        ? "hover:border-[var(--accent-primary)]/60 hover:bg-[var(--bg-surface)]/80"
-        : "",
+      "rounded-xl border border-border bg-card text-card-foreground shadow-sm transition-colors duration-200",
+      interactive ? "hover:border-brand-accent/60 hover:bg-card-elevated/70" : "",
       className,
     ].join(" ")}
     {...props}
@@ -26,7 +23,7 @@ export const Card: React.FC<CardProps> = ({
   </div>
 );
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
 type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,26 +40,28 @@ export const Button: React.FC<ButtonProps> = ({
 }) => {
   const variantClasses: Record<ButtonVariant, string> = {
     primary:
-      "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold hover:bg-[var(--accent-bright)] border border-transparent",
+      "bg-brand-accent text-brand-accent-ink font-semibold hover:bg-brand-accent-hover border border-transparent",
     secondary:
-      "bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] border border-[var(--border-subtle)]",
+      "bg-secondary text-foreground hover:bg-hover border border-line",
     outline:
-      "bg-transparent text-[var(--text-primary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-surface)]/70 hover:border-[var(--border-strong)]",
+      "border border-border bg-background text-foreground hover:bg-muted dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
     ghost:
-      "bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/60 hover:text-[var(--text-primary)] border border-transparent",
+      "bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground border border-transparent",
+    destructive:
+      "bg-[var(--status-error-bg)] text-destructive hover:opacity-90 border border-[var(--status-error-border)]",
   };
 
   const sizeClasses: Record<ButtonSize, string> = {
-    sm: "h-7 px-2.5 text-xs rounded-[10px] gap-1.5",
-    md: "h-8 px-2.5 text-xs rounded-[10px] gap-1.5",
-    lg: "h-9 px-3.5 text-xs rounded-[10px] gap-1.5",
-    icon: "size-8 p-0 rounded-[10px] justify-center",
+    sm: "h-7 px-2.5 text-xs rounded-lg gap-1.5",
+    md: "h-8 px-2.5 text-xs rounded-lg gap-1.5",
+    lg: "h-9 px-3.5 text-xs rounded-lg gap-1.5",
+    icon: "size-8 p-0 rounded-lg justify-center",
   };
 
   return (
     <button
       className={[
-        "inline-flex items-center justify-center font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]",
+        "inline-flex items-center justify-center font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         variantClasses[variant],
         sizeClasses[size],
         className,
@@ -74,7 +73,7 @@ export const Button: React.FC<ButtonProps> = ({
   );
 };
 
-type BadgeTone = "emerald" | "lime" | "surface" | "outline";
+type BadgeTone = "success" | "accent" | "surface" | "outline" | "destructive";
 
 interface BadgeProps {
   tone?: BadgeTone;
@@ -88,14 +87,16 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
 }) => {
   const toneClasses: Record<BadgeTone, string> = {
-    emerald:
-      "bg-[var(--accent-primary)] text-[var(--text-on-accent)] border-transparent font-semibold",
-    lime:
-      "bg-[var(--accent-bright)] text-[var(--text-on-accent)] border-transparent font-semibold",
+    success:
+      "border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success)] font-semibold",
+    accent:
+      "bg-brand-accent text-brand-accent-ink border-transparent font-semibold",
     surface:
-      "bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
+      "bg-secondary text-foreground border-line",
     outline:
-      "bg-transparent text-[var(--text-secondary)] border-[var(--border-strong)]",
+      "bg-transparent text-muted-foreground border-line-strong",
+    destructive:
+      "border-[var(--status-error-border)] bg-[var(--status-error-bg)] text-destructive font-semibold",
   };
 
   return (
@@ -114,14 +115,14 @@ export const Badge: React.FC<BadgeProps> = ({
 export const AIDisclaimerBadge: React.FC<{ text?: string }> = ({
   text = "AI-generated description; may be inaccurate.",
 }) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
-    <Sparkles className="size-3 shrink-0 text-[var(--accent-primary)]" />
+  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+    <Sparkles className="size-3 shrink-0 text-rust dark:text-brand-accent" />
     <span>{text}</span>
   </span>
 );
 
 export const SectionEyebrow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-panel)] px-3 py-1 font-mono text-[11px] font-medium tracking-widest text-[var(--text-secondary)] uppercase">
+  <span className="inline-flex items-center rounded-full border border-line bg-surface dark:border-white/10 dark:bg-[#161618] px-3.5 py-1 font-mono text-[11px] font-semibold tracking-widest text-text-muted dark:text-muted-foreground uppercase">
     {children}
   </span>
 );
@@ -132,15 +133,12 @@ export const EmptyStateCard: React.FC<{
   description: string;
   action?: React.ReactNode;
 }> = ({ icon, title, description, action }) => (
-  <div
-    style={{ boxShadow: "var(--shadow-card)" }}
-    className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-panel)]/70 px-6 py-12 text-center shadow-sm"
-  >
-    <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--accent-primary)]">
+  <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-6 py-12 text-center shadow-sm">
+    <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-line bg-surface text-muted-foreground">
       {icon}
     </div>
-    <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
-    <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--text-secondary)]">
+    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+    <p className="mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">
       {description}
     </p>
     {action && <div className="mt-4">{action}</div>}
@@ -151,16 +149,19 @@ export const ErrorBanner: React.FC<{ message: string; onDismiss?: () => void }> 
   message,
   onDismiss,
 }) => (
-  <div className="flex items-start justify-between gap-3 rounded-[14px] border border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-primary)]">
+  <div
+    role="alert"
+    className="flex items-start justify-between gap-3 rounded-xl border border-destructive/50 bg-[var(--status-error-bg)] px-4 py-3 text-xs text-destructive"
+  >
     <div className="flex items-start gap-2.5">
-      <AlertCircle className="mt-0.5 size-4 shrink-0 text-[var(--accent-bright)]" />
-      <span>{message}</span>
+      <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+      <span className="font-medium">{message}</span>
     </div>
     {onDismiss && (
       <button
         type="button"
         onClick={onDismiss}
-        className="font-mono text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+        className="font-mono text-[11px] text-destructive underline-offset-4 hover:underline cursor-pointer"
       >
         Dismiss
       </button>
@@ -173,14 +174,14 @@ export const MetricTile: React.FC<{
   value: string | number;
   highlight?: boolean;
 }> = ({ label, value, highlight = false }) => (
-  <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 px-3 py-2">
-    <div className="font-mono text-[10px] tracking-wider text-[var(--text-secondary)] uppercase">
+  <div className="rounded-lg border border-border bg-surface px-3 py-2">
+    <div className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
       {label}
     </div>
     <div
       className={[
         "mt-0.5 font-mono text-sm font-semibold",
-        highlight ? "text-[var(--accent-bright)]" : "text-[var(--text-primary)]",
+        highlight ? "text-rust dark:text-brand-accent" : "text-foreground",
       ].join(" ")}
     >
       {value}

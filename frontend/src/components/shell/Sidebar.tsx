@@ -83,9 +83,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const renderContent = (isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-[var(--bg-panel)] p-3 text-[var(--text-primary)]">
+    <div className="flex h-full flex-col bg-sidebar-bg p-3 text-foreground select-none">
       {/* Top Row: BrandMark + Collapse toggle (Arch-Nemesis Sidebar header) */}
-      <div className="mb-2 flex items-center justify-between border-b border-[var(--border-subtle)]/40 pb-3">
+      <div className="mb-3 flex items-center justify-between border-b border-border/40 pb-3">
         <button
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
@@ -98,7 +98,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           onClick={isMobile ? onCloseMobile : onCollapseDesktop}
           aria-label={isMobile ? "Close sidebar" : "Collapse sidebar"}
           title={isMobile ? "Close navigation" : "Collapse sidebar"}
-          className="flex size-7 items-center justify-center rounded-lg border border-transparent text-[var(--text-secondary)]/80 transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground cursor-pointer"
         >
           {isMobile ? <X className="size-4" /> : <PanelLeftClose className="size-4" />}
         </button>
@@ -110,13 +110,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => handleNavClick("/", isMobile)}
           className={[
-            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
+            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs transition-colors cursor-pointer",
             currentRoute === "/"
-              ? "border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)]"
-              : "border-[var(--border-subtle)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70",
+              ? "border-brand-accent/60 bg-card/80 text-foreground"
+              : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",
           ].join(" ")}
         >
-          <Activity className="size-3.5 shrink-0 text-[var(--accent-primary)]" />
+          <Activity className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">Live Monitor</span>
         </button>
 
@@ -130,13 +130,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="button"
                   onClick={() => handleNavClick(route, isMobile)}
                   className={[
-                    "flex h-8 items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
+                    "flex h-8 items-center gap-1.5 rounded-lg border px-2 font-mono text-xs transition-colors cursor-pointer",
                     active
-                      ? "border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                      : "border-[var(--border-subtle)] bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-primary)]",
+                      ? "border-brand-accent/60 bg-card/80 text-foreground"
+                      : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",
                   ].join(" ")}
                 >
-                  <Icon className="size-3.5 shrink-0" />
+                  <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{label}</span>
                 </button>
               );
@@ -148,45 +148,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
           type="button"
           onClick={() => handleNavClick("/settings", isMobile)}
           className={[
-            "flex h-7 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors cursor-pointer",
+            "flex h-8 w-full items-center gap-2 rounded-lg border px-2.5 font-mono text-xs transition-colors cursor-pointer",
             currentRoute === "/settings"
-              ? "border-[var(--accent-primary)]/50 bg-[var(--bg-surface)] text-[var(--text-primary)]"
-              : "border-transparent bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/70 hover:text-[var(--text-primary)]",
+              ? "border-brand-accent/60 bg-card/80 text-foreground"
+              : "border-border/60 bg-card/40 text-foreground hover:bg-card/80",
           ].join(" ")}
         >
-          <Settings className="size-3.5 shrink-0" />
+          <Settings className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">Settings</span>
         </button>
       </nav>
 
       {/* Hairline Divider */}
-      <div className="my-3 h-px w-full bg-[var(--border-subtle)]" />
+      <div className="my-3 h-px w-full bg-border/40" />
 
-      {/* Workspace Sources */}
+      {/* Workspace Sources (removed in Step 3) */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="mb-2 flex items-center justify-between px-1">
-          <span className="font-mono text-[10px] font-medium tracking-wider text-[var(--text-secondary)]/75 uppercase">
+          <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
             YOUR WORKSPACE
           </span>
-          <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+          <span className="font-mono text-[10px] text-muted-foreground">
             {sources.filter((s) => s.state === "connected").length}/{sources.length}
           </span>
         </div>
 
         <div className="relative mb-3">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[var(--text-secondary)]/70" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
             placeholder="Search sources..."
-            className="h-8 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/45 pr-2 pl-8 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--accent-primary)] focus:outline-none"
+            className="w-full rounded-md border border-border/60 bg-card/40 py-1.5 pr-2 pl-8 font-mono text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-accent/60 focus:outline-none focus:ring-1 focus:ring-brand-accent/60"
           />
         </div>
 
         <div className="sidebar-scrollbar min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
           {filteredSources.length === 0 ? (
-            <div className="rounded-lg bg-[var(--bg-surface)]/30 px-3 py-4 text-center font-mono text-[11px] text-[var(--text-secondary)]/75">
+            <div className="rounded-lg border border-dashed border-border/40 px-3 py-4 text-center font-mono text-[11px] text-muted-foreground">
               No sources configured yet
             </div>
           ) : (
@@ -205,26 +205,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className={[
                     "flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-left transition-colors cursor-pointer",
                     isSelected
-                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/60 hover:text-[var(--text-primary)]",
+                      ? "bg-muted text-foreground"
+                      : "text-foreground/85 hover:bg-muted/50 hover:text-foreground",
                   ].join(" ")}
                 >
                   <div className="flex min-w-0 items-center gap-2 pr-2">
-                    <Video className="size-3.5 shrink-0 text-[var(--accent-primary)]" />
+                    <Video className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate font-mono text-xs">{src.name}</span>
                   </div>
                   <span
                     className={[
                       "inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase",
                       isLive
-                        ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-semibold"
-                        : "text-[var(--text-secondary)]/80",
+                        ? "border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success)] font-semibold"
+                        : "text-muted-foreground",
                     ].join(" ")}
                   >
                     <span
                       className={[
                         "size-1.5 rounded-full",
-                        isLive ? "bg-[var(--text-on-accent)]" : "bg-[var(--text-secondary)]/60",
+                        isLive ? "bg-[var(--status-success)]" : "bg-muted-foreground/60",
                       ].join(" ")}
                     />
                     {isLive ? "LIVE" : src.state}
@@ -240,32 +240,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Sidebar — unmounted when collapsed, matching Arch-Nemesis */}
       {!isCollapsed && (
         <aside
           id="app-sidebar"
           aria-label="Navigation and sources"
           style={{ width }}
-          className="sticky top-0 hidden h-screen shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-panel)] md:block"
+          className="sticky top-0 hidden h-screen shrink-0 border-r border-border/40 bg-sidebar-bg md:block"
         >
-          <div className="h-full bg-[var(--bg-panel)]">{renderContent(false)}</div>
+          <div className="h-full bg-sidebar-bg">{renderContent(false)}</div>
           <div
             onMouseDown={handleDragStart}
             title="Drag to resize sidebar"
             aria-label="Resize sidebar"
-            className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--accent-primary)]/40"
+            className="absolute top-0 right-0 h-full w-2 cursor-col-resize hover:bg-muted-foreground/30"
           />
         </aside>
       )}
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
-            className="fixed inset-0 bg-[var(--bg-canvas)]/80 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/40 dark:bg-black/60"
             onClick={onCloseMobile}
           />
-          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-[var(--border-strong)] bg-[var(--bg-panel)] shadow-2xl">
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-border/60 bg-sidebar-bg shadow-2xl">
             {renderContent(true)}
           </aside>
         </div>

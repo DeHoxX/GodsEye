@@ -84,7 +84,7 @@ export const TriggersPage: React.FC<TriggersPageProps> = ({ sources }) => {
             Draft event-to-action rules stored in SQLite as dry-run previews. Live webhook, MQTT, Telegram, and push dispatch activates in Milestone (f).
           </p>
         </div>
-        <Badge tone="lime">DRY-RUN PREVIEW ONLY</Badge>
+        <Badge tone="accent">DRY-RUN PREVIEW ONLY</Badge>
       </div>
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
@@ -194,7 +194,7 @@ export const TriggersPage: React.FC<TriggersPageProps> = ({ sources }) => {
                     <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                       {rule.name}
                     </h3>
-                    <Badge tone="lime">DRY-RUN</Badge>
+                    <Badge tone="accent">DRY-RUN</Badge>
                     <Badge tone="surface">{rule.action_type}</Badge>
                   </div>
                   <p className="mt-1 font-mono text-xs text-[var(--text-secondary)]">

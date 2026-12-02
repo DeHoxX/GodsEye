@@ -250,7 +250,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
               id="module-source-select"
               value={selectedSourceId}
               onChange={(e) => setSelectedSourceId(e.target.value)}
-              className="h-9 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+              className="h-9 rounded-lg border border-border bg-card px-3 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
             >
               {sources.map((src) => (
                 <option key={src.id} value={src.id}>
@@ -264,7 +264,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
 
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
       {savedBanner && (
-        <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-primary)] bg-[var(--bg-elevated)] px-4 py-2.5 font-mono text-xs text-[var(--accent-lime)]">
+        <div className="flex items-center gap-2 rounded-xl border border-brand-accent bg-card px-4 py-2.5 font-mono text-xs text-foreground">
           <CheckCircle2 className="size-4" />
           {savedBanner}
         </div>
@@ -289,13 +289,13 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                   key={mod.module_id}
                   className={["p-5 space-y-4", isZone ? "lg:col-span-2" : ""].join(" ")}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                        <h2 className="text-base font-semibold text-foreground">
                           {mod.name}
                         </h2>
-                        <Badge tone={draft.enabled ? "emerald" : "surface"}>
+                        <Badge tone={draft.enabled ? "success" : "surface"}>
                           {draft.enabled ? "ENABLED" : "DISABLED"}
                         </Badge>
                         {mod.event_types.map((evt) => (
@@ -443,7 +443,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                       {/* Interactive Normalized ROI Polygon Canvas */}
                       <div className="space-y-2.5 lg:col-span-7">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--accent-lime)] uppercase">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-rust dark:text-brand-accent uppercase">
                             <MousePointerClick className="size-3.5" />
                             Click inside frame to add ROI vertices (0..1 normalized)
                           </span>
@@ -517,8 +517,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                                 points={zonePoints
                                   .map(([x, y]) => `${(x * 1000).toFixed(1)},${(y * 1000).toFixed(1)}`)
                                   .join(" ")}
-                                fill="rgba(16, 185, 129, 0.22)"
-                                stroke="#A3E635"
+                                fill="rgba(183, 198, 194, 0.22)"
+                                stroke="var(--brand-accent)"
                                 strokeWidth="4"
                               />
                             )}
@@ -528,8 +528,8 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                                   cx={x * 1000}
                                   cy={y * 1000}
                                   r="10"
-                                  fill="#A3E635"
-                                  stroke="#04120C"
+                                  fill="var(--brand-accent)"
+                                  stroke="var(--background)"
                                   strokeWidth="3"
                                 />
                               </g>
@@ -613,7 +613,7 @@ export const ModulesPage: React.FC<ModulesPageProps> = ({ sources }) => {
                                 },
                               }));
                             }}
-                            className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+                            className="w-full rounded-lg border border-border bg-surface-input p-2.5 font-mono text-xs text-foreground focus:border-brand-accent focus:outline-none"
                           />
                           <p className="mt-1 font-mono text-[10px] text-[var(--text-secondary)]">
                             Active points: {zonePoints.length} (minimum 3 normalized coordinates in 0..1)
