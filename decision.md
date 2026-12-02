@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 123 — Warmup 1, step 1: Untrack and gitignore frontend/tsconfig.tsbuildinfo
+- **What & Why:** Removed `frontend/tsconfig.tsbuildinfo` from git tracking (`git rm --cached`) and added it to `.gitignore` because `tsc -b` inside `npm run build` rewrites this incremental build cache on every build, causing noisy working-tree diffs.
+- **Verification:** Rebuilt `frontend` (`npx tsc --noEmit` exit `0`, `npm run build` exit `0`), confirmed `frontend/tsconfig.tsbuildinfo` exists on disk while `git --no-pager status` reports a clean working tree (`nothing to commit, working tree clean`).
+
 ### Entry 122 — UI Reset 2, step 5: Final checks, port cleanup, and regression verification
 - **What & Why:** Closed out UI Reset 2 after Steps 1–4 by checking and ensuring zero lingering repo processes, verifying 0 listeners across ports `3000, 5173, 8000, 8554, 8888`, and re-running the full frontend type-check (`npx tsc --noEmit`), production Vite build (`npm run build`), and complete backend test suite (`pytest -q`).
 - **Verification:** `step5_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step5_ports.txt` (`PORT CHECK RAN`, `PORTS_EXIT=0`, `0 listeners`), `step5_tsc_exit.txt` (`0`), `step5_build_exit.txt` (`0`), `step5_pytest.txt` (`79 passed in 78.25s`, `STEP5_PYTEST_EXIT=0`).

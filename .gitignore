@@ -9,6 +9,7 @@ backend/.venv/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/tsconfig.tsbuildinfo
 
 # Reference & local runtime data
 reference/
