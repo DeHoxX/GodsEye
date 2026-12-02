@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 144 — Viewport 2, step 1: diagnose 1366x768 non-video height breakdown
+- **What & Why:** Diagnosed the ~`481 px` non-video vertical chrome at `1366x768` (`data/test_outputs/viewport2/breakdown.txt`, no code changes). Total `docScrollHeight = 834 px` (`overflowPx = 66 px`) splits into `353.27 px` video container ([LiveMonitorPage.tsx:644](frontend/src/pages/LiveMonitorPage.tsx), `h-[46vh] max-h-[46vh]`) and `480.73 px` non-video height (`44 px` [AppShell.tsx:137](frontend/src/components/shell/AppShell.tsx) header + `67 px` [LiveMonitorPage.tsx:576](frontend/src/pages/LiveMonitorPage.tsx) header row + `16 px` `space-y-4` gap + `133 px` video card chrome/status/stat row + `12 px` `space-y-3` gap + `193 px` narration card + `16 px` `pb-4`).
+- **Root Cause:** [AppShell.tsx:42,136,172](frontend/src/components/shell/AppShell.tsx) uses unbounded `min-h-screen` and [LiveMonitorPage.tsx:575](frontend/src/pages/LiveMonitorPage.tsx) has no desktop viewport height bound, while [LiveMonitorPage.tsx:644](frontend/src/pages/LiveMonitorPage.tsx) pins `h-[46vh]` regardless of remaining vertical space.
+
 ### Entry 143 — Viewport 1, step 3: measurements
 - **What & Why:** Ran measurement-only Playwright pass (`data/test_outputs/viewport1/measure.py`, no source or test edits) against the built `frontend/dist` bundle with `test.mp4` connected, `vlm_interval_sec=300.0`, throwaway DB, and `_seed_events_and_narrations(..., event_count=35, desc_count=8)` across 5 desktop viewports (`1920x950`, `1536x730`, `1440x780`, `1366x768`, `1280x720`), capturing `measure.txt` and dark screenshots `live_<W>x<H>.png`.
 - **Result Table (`OK` requires `overflowPx <= 2`, `video >= 40%`, `blank band <= 24`):**
