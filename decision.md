@@ -59,6 +59,20 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 149 — Viewport 3, step 4: small-viewport clipping measurements
+- Measurement-only run (`data\test_outputs\viewport3\measure.py`, no changes to `frontend/src`, `backend/app`, or existing tests) across 8 viewports (`1366x650`, `1366x620`, `1280x600`, `1536x640`, `1440x700`, `1920x700`, `1024x768`, `1000x700`) with 6 narration rows and 35 timeline events (`measure.txt`, `live_<W>x<H>.png`):
+  | viewport | overflowPx | video px | video bottom | stat row bottom | narration bottom | timeline bottom | clippedPx (max over the four) | buttons inside | status |
+  |---|---:|---:|---:|---:|---:|---:|---:|---|---|
+  | `1366x650` | `0` | `240` | `429` | `483` | `634` | `634` | `0` | `true` | `OK` |
+  | `1366x620` | `0` | `240` | `399` | `483` | `604` | `604` | `0` | `true` | `OK` |
+  | `1280x600` | `0` | `240` | `379` | `483` | `584` | `584` | `0` | `true` | `OK` |
+  | `1536x640` | `0` | `240` | `419` | `483` | `624` | `624` | `0` | `true` | `OK` |
+  | `1440x700` | `0` | `240` | `479` | `483` | `684` | `684` | `0` | `true` | `OK` |
+  | `1920x700` | `0` | `240` | `479` | `483` | `684` | `684` | `0` | `true` | `OK` |
+  | `1024x768` | `0` | `287` | `547` | `530` | `752` | `752` | `0` | `true` | `OK` |
+  | `1000x700` | `639` | `322` | `582` | `565` | `787` | `1323` | `623` | `true` | `FAIL` |
+- Observed fact from `measure.txt` and screenshots: at `1366x650`, `1366x620`, `1280x600`, `1536x640`, `1440x700`, and `1920x700`, `statRowBottom` (`483`) is greater than `videoCardBottom` (`379`–`479`) inside the `overflow-hidden` video card; at `1000x700` (below `lg`), `overflowPx = 639` and `maxClippedPx = 623` (`narCardClippedPx = 87`, `tlPanelClippedPx = 623`).
+
 ### Entry 148 — Viewport 2, step 5: final checks and clean sign-off
 - Verified zero stray repo processes (`step5_processes.txt`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888` (`step5_ports.txt`: `EMPTY`).
 - Verified `data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`, `step5_db_check.txt`).
