@@ -528,8 +528,8 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   // Active Live Stream Workspace
   return (
     <>
-      <div className="mx-auto max-w-6xl space-y-6 px-6 pt-14 pb-10">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-4">
+      <div className="mx-auto max-w-6xl space-y-3 px-6 pt-12 pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/60 pb-3">
           <div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
               Live Monitor
@@ -572,11 +572,11 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             <ErrorBanner message={formatWebcamError(selectedSource.last_error)} />
           )}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Left 8 Columns: Live Video Canvas + VLM Scene Narration */}
-          <div className="space-y-4 lg:col-span-8">
-            <Card className="overflow-hidden p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3 lg:col-span-8">
+            <Card className="overflow-hidden p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Badge
                     tone={
@@ -599,7 +599,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </div>
               </div>
 
-              <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
+              <div className="relative flex aspect-video max-h-[34vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
                 {selectedSource.state !== "connected" ? (
                   <div className="max-w-md px-6 text-center">
                     <p className="text-sm font-medium text-foreground">
@@ -623,7 +623,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               </div>
 
               {/* Telemetry strip (4 stats) */}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <MetricTile
                   label="Capture FPS"
                   value={(latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)}
@@ -646,8 +646,8 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </Card>
 
           {/* AI Scene Description Panel */}
-          <Card className="p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+          <Card className="p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-rust dark:text-brand-accent" />
                 <h2 className="text-sm font-semibold text-foreground">
@@ -663,7 +663,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </div>
 
             {latestDescription ? (
-              <div className="mt-3 space-y-3">
+              <div className="mt-2.5 space-y-2">
                 <p className="text-sm leading-relaxed text-foreground">
                   {latestDescription.summary}
                 </p>
@@ -680,15 +680,15 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </div>
 
                 {descriptions.length > 1 && (
-                  <div className="border-t border-border/60 pt-3">
-                    <div className="mb-2 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
+                  <div className="border-t border-border/60 pt-2">
+                    <div className="mb-1.5 font-mono text-[10px] tracking-wider text-muted-foreground uppercase">
                       Recent Scene Notes
                     </div>
                     <div className="space-y-1.5">
                       {descriptions.slice(1, 4).map((desc) => (
                         <div
                           key={desc.id}
-                          className="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted-foreground"
+                          className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted-foreground"
                         >
                           <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[10px]">
                             <span className="text-rust dark:text-brand-accent">
@@ -715,18 +715,19 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {/* Right 4 Columns: Real-Time Event Timeline */}
-        <Card className="flex flex-col p-4 lg:col-span-4">
-          <div className="flex items-center justify-between border-b border-border/60 pb-3">
-            <div className="flex items-center gap-2">
-              <Activity className="size-4 text-rust dark:text-brand-accent" />
-              <h2 className="text-sm font-semibold text-foreground">
-                Live Event Timeline
-              </h2>
+        <div className="lg:relative lg:col-span-4">
+          <Card className="flex h-[520px] flex-col p-4 lg:absolute lg:inset-0 lg:h-auto">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2">
+                <Activity className="size-4 text-rust dark:text-brand-accent" />
+                <h2 className="text-sm font-semibold text-foreground">
+                  Live Event Timeline
+                </h2>
+              </div>
+              <Badge tone="outline">{events.length} events</Badge>
             </div>
-            <Badge tone="outline">{events.length} events</Badge>
-          </div>
 
-          <div className="sidebar-scrollbar mt-3 max-h-[620px] flex-1 space-y-2 overflow-y-auto pr-1">
+            <div className="sidebar-scrollbar mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
             {events.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border p-6 text-center font-mono text-xs text-muted-foreground">
                 No events recorded for this source yet. Start the feed to capture track transitions.
@@ -769,6 +770,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             )}
           </div>
         </Card>
+        </div>
       </div>
     </div>
     {addSourceModal}
