@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 129 — UI Minimal, step 0: Baseline UI screenshots, metrics, and pytest count
+- **What & Why:** Collected baseline pytest count (`82` tests) and created `data/test_outputs/uimin/metrics.py` to capture dark-mode screenshots at both `1440x900` and `1920x1080` across Live Monitor (empty, running with `test.mp4`, and stopped), Events, Sources, Settings, and Modules, along with visible character count, uppercase element count, unique computed `fontFamily` set, monospace element count, and emoji count.
+- **Baseline Metrics (`1440x900` / `1920x1080`):** Live empty `386` / `386` chars (`3` uppercase, `7` mono); Live running `1519` / `1609` chars (`5` uppercase, `62` mono); Live stopped `1745` / `1728` chars (`5` uppercase, `68`/`63` mono); Events `1650` / `1660` chars (`2` uppercase, `82` mono); Sources `551` / `552` chars (`6` uppercase, `23` mono); Modules `1377` / `1378` chars (`13` uppercase, `29` mono); Settings `703` / `703` chars (`11` uppercase, `28` mono); `2` font families (`Plus Jakarta Sans`, `JetBrains Mono`), `0` emojis. Note: `live_stopped` already showed stale `12.3` / `12.5` / `1` telemetry values in the baseline capture.
+
 ### Entry 128 — Warmup 1, step 6: Final cleanup, port verification, and regression suite
 - **What & Why:** Closed out Warmup 1 after Steps 1–5 by verifying zero lingering repo processes, confirming 0 open listeners across ports `3000, 5173, 8000, 8554, 8888`, re-running frontend `tsc --noEmit` and `npm run build` (confirming `frontend/tsconfig.tsbuildinfo` remains untracked and ignored), and running the full backend pytest suite (`82` tests).
 - **Verification:** `step6_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step6_ports.txt` (`PORT CHECK RAN`, `PORTS_EXIT=0`, `0 listeners`), `step6_tsc_exit.txt` (`0`), `step6_build_exit.txt` (`0`), `step6_pytest.txt` (`82 passed in 67.18s`, `STEP6_PYTEST_EXIT=0`).
