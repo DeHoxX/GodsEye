@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 126 — Warmup 1, step 4: Run one dummy blank-frame detector warm-up at startup
+- **What & Why:** Extracted shared `_predict_frame` and added `YoloByteTracker.warmup()` in `backend/app/perception/detector.py` (`np.zeros((self._imgsz, self._imgsz, 3), dtype=np.uint8)` reading the configured `settings.yolo_imgsz = 640`), then invoked `await asyncio.to_thread(detector.warmup)` inside `lifespan` (`backend/app/main.py`) wrapped in a `try/except` that logs a single `WARNING` and lets startup continue if warm-up fails. Running one dummy model pass before `SourceManager` starts absorbs first-frame CUDA/YOLO predictor initialization cost without running ByteTrack or creating events, tracks, thumbnails, or SQLite rows.
+- **Verification (test-first):** Wrote `backend/tests/test_warmup1_startup.py` first (`test_app_startup_runs_one_warmup_inference_without_side_effects`, `test_app_startup_continues_when_warmup_raises_warning`, `test_yolo_tracker_warmup_uses_blank_imgsz_frame_without_tracker_update`) and confirmed all 3 failed before edits (`3 failed in 13.68s`); after implementation all 3 passed (`3 passed in 7.49s`), `npx tsc --noEmit` (`0`), `npm run build` (`0`), and full `pytest -q` passed.
+
 ### Entry 125 — Warmup 1, step 3: Locate YoloByteTracker model load, GPU move, and first inference
 - **What & Why:** Audited `backend/app/main.py`, `backend/app/perception/detector.py`, `backend/app/perception/pipeline.py`, and `backend/app/config.py` with zero code changes to pinpoint where the model initializes and first runs CUDA inference.
 - **Locations:** `YoloByteTracker()` instantiated in `lifespan` (`backend/app/main.py:76`); `YOLO(model_path)` loaded and moved to `cuda:0` (`backend/app/perception/detector.py:59,61`); configured input size `settings.yolo_imgsz = 640` (`backend/app/config.py:39`, `detector.py:46`); first real inference triggered on the first captured packet in `PerceptionPipeline._run_loop` (`backend/app/perception/pipeline.py:178`) -> `self._model.predict(...)` (`backend/app/perception/detector.py:134-141`).

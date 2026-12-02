@@ -74,6 +74,10 @@ async def lifespan(app: FastAPI):
         module_registry.load_persisted_configs(saved_modules)
 
     detector = YoloByteTracker()
+    try:
+        await asyncio.to_thread(detector.warmup)
+    except Exception as exc:
+        logger.warning("Detector warm-up failed (%s); continuing startup.", exc)
     manager = SourceManager(
         detector=detector,
         event_engine=event_engine,

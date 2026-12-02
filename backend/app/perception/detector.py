@@ -109,6 +109,24 @@ class YoloByteTracker:
         args = IterableSimpleNamespace(**self._tracker_cfg)
         return BYTETracker(args)
 
+    def _predict_frame(self, frame_bgr: np.ndarray) -> Any:
+        """Run thread-safe YOLO model prediction on a BGR frame."""
+        with self._infer_lock:
+            return self._model.predict(
+                frame_bgr,
+                conf=self._conf,
+                imgsz=self._imgsz,
+                device=self.device,
+                quantize=16 if self.fp16_enabled else 32,
+                verbose=False,
+            )
+
+    def warmup(self) -> None:
+        """Run one dummy inference on a blank frame to warm model/CUDA kernels before streaming."""
+        size = max(1, int(self._imgsz))
+        blank = np.zeros((size, size, 3), dtype=np.uint8)
+        self._predict_frame(blank)
+
     def track_frame(
         self,
         frame_bgr: np.ndarray,
@@ -130,15 +148,7 @@ class YoloByteTracker:
             scale_y = orig_h / float(det_h)
             explicit_pre_ms = (time.perf_counter() - t_res0) * 1000.0
 
-        with self._infer_lock:
-            results = self._model.predict(
-                det_bgr,
-                conf=self._conf,
-                imgsz=self._imgsz,
-                device=self.device,
-                quantize=16 if self.fp16_enabled else 32,
-                verbose=False,
-            )
+        results = self._predict_frame(det_bgr)
 
         result = results[0]
         speed = getattr(result, "speed", None)
