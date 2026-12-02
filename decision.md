@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 127 — Warmup 1, step 5: Verify after-fix dropped_frames across cold backend starts
+- **What & Why:** Re-ran the exact 3-run Case A (no browser) and 3-run Case B (Playwright Live Monitor open) benchmark (`data/test_outputs/warmup1/step2_baseline_drops.py step5`, cold backend & throwaway DB per run) after adding startup detector warm-up.
+- **Results:** Final `dropped_frames` dropped from `138, 45, 41` to `0, 0, 0` in Case A and from `76, 73, 97` to `1, 1, 1` in Case B. Wall time from backend start to first nonzero `detection_fps` improved from `39.032s, 19.407s, 15.250s` to `11.203s, 11.688s, 12.750s` (Case A) and from `30.328s, 26.453s, 31.141s` to `14.500s, 13.016s, 14.860s` (Case B), while steady-state `capture_fps` and `detection_fps` remained ~12 FPS.
+
 ### Entry 126 — Warmup 1, step 4: Run one dummy blank-frame detector warm-up at startup
 - **What & Why:** Extracted shared `_predict_frame` and added `YoloByteTracker.warmup()` in `backend/app/perception/detector.py` (`np.zeros((self._imgsz, self._imgsz, 3), dtype=np.uint8)` reading the configured `settings.yolo_imgsz = 640`), then invoked `await asyncio.to_thread(detector.warmup)` inside `lifespan` (`backend/app/main.py`) wrapped in a `try/except` that logs a single `WARNING` and lets startup continue if warm-up fails. Running one dummy model pass before `SourceManager` starts absorbs first-frame CUDA/YOLO predictor initialization cost without running ByteTrack or creating events, tracks, thumbnails, or SQLite rows.
 - **Verification (test-first):** Wrote `backend/tests/test_warmup1_startup.py` first (`test_app_startup_runs_one_warmup_inference_without_side_effects`, `test_app_startup_continues_when_warmup_raises_warning`, `test_yolo_tracker_warmup_uses_blank_imgsz_frame_without_tracker_update`) and confirmed all 3 failed before edits (`3 failed in 13.68s`); after implementation all 3 passed (`3 passed in 7.49s`), `npx tsc --noEmit` (`0`), `npm run build` (`0`), and full `pytest -q` passed.
