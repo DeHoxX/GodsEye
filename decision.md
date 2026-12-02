@@ -59,6 +59,10 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 128 — Warmup 1, step 6: Final cleanup, port verification, and regression suite
+- **What & Why:** Closed out Warmup 1 after Steps 1–5 by verifying zero lingering repo processes, confirming 0 open listeners across ports `3000, 5173, 8000, 8554, 8888`, re-running frontend `tsc --noEmit` and `npm run build` (confirming `frontend/tsconfig.tsbuildinfo` remains untracked and ignored), and running the full backend pytest suite (`82` tests).
+- **Verification:** `step6_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step6_ports.txt` (`PORT CHECK RAN`, `PORTS_EXIT=0`, `0 listeners`), `step6_tsc_exit.txt` (`0`), `step6_build_exit.txt` (`0`), `step6_pytest.txt` (`82 passed in 67.18s`, `STEP6_PYTEST_EXIT=0`).
+
 ### Entry 127 — Warmup 1, step 5: Verify after-fix dropped_frames across cold backend starts
 - **What & Why:** Re-ran the exact 3-run Case A (no browser) and 3-run Case B (Playwright Live Monitor open) benchmark (`data/test_outputs/warmup1/step2_baseline_drops.py step5`, cold backend & throwaway DB per run) after adding startup detector warm-up.
 - **Results:** Final `dropped_frames` dropped from `138, 45, 41` to `0, 0, 0` in Case A and from `76, 73, 97` to `1, 1, 1` in Case B. Wall time from backend start to first nonzero `detection_fps` improved from `39.032s, 19.407s, 15.250s` to `11.203s, 11.688s, 12.750s` (Case A) and from `30.328s, 26.453s, 31.141s` to `14.500s, 13.016s, 14.860s` (Case B), while steady-state `capture_fps` and `detection_fps` remained ~12 FPS.
