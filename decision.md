@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 141 — Video 1, step 1: Restore 46vh video container height and bound narration list to 120px
+- **What & Why:**
+  - Restored `frontend/src/pages/LiveMonitorPage.tsx` video container to `h-[46vh] max-h-[46vh]` (replacing `aspect-video max-h-[34vh]`, so the container reaches `46vh` at both `1440x900` = `414px` and `1920x1080` = `496.8px` instead of being capped at `391.86px` by `aspect-video` inside `max-w-6xl`, while `<canvas className="max-h-full max-w-full object-contain" />` preserves video aspect ratio).
+  - Reduced the `"Scene narration"` scroll container `max-h` from `220px` to `120px` (`max-h-[120px]` — `220px` overflowed `1440x900` at `935px` and `130px` overflowed at `905px`; `120px` yields `docScrollHeight == docClientHeight` at both `1440x900` and `1920x1080` with `blankBelowTimelinePx == 17`).
+  - Extended `backend/tests/test_narration1_history.py` (`test_scene_narration_last_6_current_run_and_layout_fit`) to assert `videoHeight >= 0.40 * height` at both `1440x900` and `1920x1080`, and widened `narListMaxHeight` lower bound from `180` to `120` to match `max-h-[120px]`.
+- **Verification (test-first):** Failed before fix on `34vh` (`step1_test_before_exit.txt`: `1` — `Video container height too small at 1440x900: 306 < 360.0`); after fix, `npx tsc --noEmit` (`0`), `npm run build` (`0`), `step1_measure_120px.txt` (`1440x900`: `900/900`, video `414px`, narration `120px`, blank `17px`; `1920x1080`: `1080/1080`, video `496.8px`, narration `120px`, blank `17px`), and `test_narration1_history.py` + `test_uimin_step1_timeline_scroll.py` passed (`2 passed in 29.79s`, `step1_test_after_exit.txt`: `0`).
+
 ### Entry 140 — Narration 1, step 4: Final verification, screenshots, and clean port sign-off
 - **What & Why:** Closed out `"Narration 1"` across Steps 1–3 by verifying zero lingering repo processes or listeners, confirming clean frontend TypeScript/Vite builds, re-running the full backend + Playwright suite (`90 passed in 161.18s`), and capturing `1440x900` dark and light AFTER screenshots of Live Monitor (running with 6 current-run narrations) and Sources (stopped vs connected metrics).
 - **Verification:** `step4_processes.txt` (`NO_REPO_PROCESSES_RUNNING`), `step4_ports.txt` (`PORT CHECK RAN: 0 listeners across ports 3000, 5173, 8000, 8554, 8888`, `PORTS_EXIT=0`), `step4_tsc_exit.txt` (`0`), `step4_build_exit.txt` (`0`), `step4_pytest.txt` (`90 passed in 161.18s`, `step4_pytest_exit.txt` `0`), and `data/test_outputs/narration1/after/*.png` (`step4_screenshots_exit.txt`: `0`); `data\godseye.db` remained untouched (`LastWriteTime` `12/2/2026 3:16:07 PM`).

@@ -641,7 +641,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </div>
               </div>
 
-              <div className="relative flex aspect-video max-h-[34vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
+              <div className="relative flex h-[46vh] max-h-[46vh] w-full items-center justify-center overflow-hidden rounded-lg border border-border bg-page-bg">
                 {!isLiveConnected ? (
                   <div className="max-w-md px-6 text-center">
                     <p className="text-sm font-medium text-muted-foreground">
@@ -712,7 +712,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </div>
 
             {descriptions.length > 0 ? (
-              <div className="sidebar-scrollbar mt-2 min-h-0 max-h-[220px] divide-y divide-border/50 overflow-y-auto pr-1">
+              <div className="sidebar-scrollbar mt-2 min-h-0 max-h-[120px] divide-y divide-border/50 overflow-y-auto pr-1">
                 {descriptions.slice(0, NARRATION_HISTORY).map((item) => (
                   <div
                     key={item.id}

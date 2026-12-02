@@ -232,6 +232,9 @@ def test_scene_narration_last_6_current_run_and_layout_fit(
                         const ageSpans = Array.from(narCard.querySelectorAll('[title*="Latency:"]'));
                         const narList = narCard.querySelector('[class*="overflow-y"]');
                         const narListStyle = narList ? getComputedStyle(narList) : null;
+                        const canvasEl = document.querySelector('canvas');
+                        const videoBox = canvasEl ? canvasEl.parentElement : null;
+                        const videoHeight = videoBox ? videoBox.getBoundingClientRect().height : 0;
 
                         let tlPanel = tlH2.parentElement;
                         while (tlPanel && tlPanel.parentElement && !tlPanel.parentElement.className.includes('grid-cols-1')) {
@@ -266,6 +269,7 @@ def test_scene_narration_last_6_current_run_and_layout_fit(
                             docScrollHeight: document.documentElement.scrollHeight,
                             tlCardCount: tlCards.length,
                             blankBelowTimeline: panelRect.bottom - tlRect.bottom,
+                            videoHeight,
                             scrollableAncestors,
                         };
                     }"""
@@ -285,13 +289,16 @@ def test_scene_narration_last_6_current_run_and_layout_fit(
                 for a_txt in diag["ageTexts"]:
                     assert re.search(r"^\d+\s*(?:s|m|min|h)\s*ago$", a_txt), f"Unexpected age format: {a_txt!r}"
                 assert diag["narListFound"] and diag["narListOverflowY"] == "auto", f"Narration list must scroll internally: {diag}"
-                assert diag["narListMaxHeight"] is not None and 180 <= diag["narListMaxHeight"] <= 230, diag
+                assert diag["narListMaxHeight"] is not None and 120 <= diag["narListMaxHeight"] <= 230, diag
                 assert diag["docScrollHeight"] <= diag["docClientHeight"] + 2, (
                     f"Page overflow at {width}x{height}: scrollHeight={diag['docScrollHeight']} > clientHeight={diag['docClientHeight']}"
                 )
                 assert diag["tlCardCount"] >= 30
                 assert len(diag["scrollableAncestors"]) <= 1, f"Extra scrollable ancestor at {width}x{height}: {diag['scrollableAncestors']}"
                 assert diag["blankBelowTimeline"] <= 24, f"Blank band below timeline at {width}x{height}: {diag['blankBelowTimeline']}"
+                assert diag["videoHeight"] >= 0.40 * height, (
+                    f"Video container height too small at {width}x{height}: {diag['videoHeight']} < {0.40 * height}"
+                )
 
                 if width == 1440:
                     # Verify WS live filtering & Stop clears list
