@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 153 — Viewport 4, step 4: final checks and clean sign-off
+- Verified zero stray repo processes (`step4_processes.txt`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888` (`step4_ports.txt`: `EMPTY`).
+- Verified `data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`, `step4_db_check.txt`).
+- Re-verified `npx tsc --noEmit` (`EMPTY`, exit `0`), `npm run build` (`✓ built in 6.49s`, exit `0`), and full backend test suite `python -m pytest -q` (`106 passed in 312.19s (0:05:12)`, exit `0`).
+
 ### Entry 152 — Viewport 4, step 3: 11-viewport proof table and screenshots
 - Copied `data\test_outputs\viewport3\measure.py` to `data\test_outputs\viewport4\measure.py` and measured all 11 viewports (`6` narrations + `35` events; `cardClippingPx = 0` at every viewport):
   | viewport | mode (bounded/flow) | overflowPx | video px | card-clipping px | stat row fully visible after scrolling | timeline fully visible after scrolling |
