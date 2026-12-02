@@ -59,6 +59,14 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 111 — Tracks 2, step 4: Final verification and clean port/repo state
+- **What & Why:** Closed out Tracks 2 after Steps 1–3 with process/port cleanup, final backend and frontend checks, and git state verification.
+- **Verification:**
+  - Stopped lingering repo processes (`mediamtx`, `ffmpeg`, `uvicorn`, plus lingering repo Vite `node.exe` PID `2416` on `5173`) and checked ports `3000, 5173, 8000, 8554, 8888` (`step4_ports.txt`): `PORT CHECK RAN`, `0 listeners`, `LISTENER_COUNT=0`, `PORT_CHECK_EXIT=0`.
+  - Final backend suite: `pytest -q` -> `77 passed in 58.93s` (`STEP4_PYTEST_EXIT=0`, `step4_pytest.txt`).
+  - Final frontend checks: `npx tsc --noEmit` (`EMPTY`, `STEP4_TSC_EXIT=0`, `step4_tsc.txt`), `npm run build` (`✓ built in 4.47s`, `STEP4_BUILD_EXIT=0`, `step4_build.txt`).
+  - `backend/.env`, `data/godseye.db`, `data/`, and `reference/` remain untouched and unstaged; all Tracks 2 artifacts stored under `data/test_outputs/tracks2/`.
+
 ### Entry 110 — Tracks 2, step 3: Compare CSV replay invariant and test.mp4
 - **What & Why:** Compared `detections_run180.csv` replay and a live `data/sample_videos/test.mp4` (`loop_file=False`) FILE run after Step 2 class-flip hysteresis against the Tracks 1 Step 3 baseline (`data/test_outputs/tracks1/step3_after_events.txt` and `step3_testmp4.txt`).
 - **How & Findings:**
