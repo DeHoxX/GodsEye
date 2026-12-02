@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 131 — UI Minimal, step 2: Clear stale telemetry metrics when stopped or disconnected
+- **What & Why:** Audited both API (`GET /api/sources`) and frontend (`LiveMonitorPage.tsx`). While `POST /api/sources/{id}/stop` cleared `entry.capture`/`entry.pipeline`, `SourceManager._to_public` (`backend/app/capture/manager.py:105-106`) still returned unmasked `pipe.active_tracks` and summed `dropped_frames` whenever `state != "connected"` and workers existed (e.g. `reconnecting`/`error`). Meanwhile `LiveMonitorPage.tsx:161-165` retained stale `latestHeader` from the closed WebSocket stream and rendered `11.9` / `13.0` / `1` on Live Monitor tiles after Stop.
+- **Fix:** Gated `active_tracks` and `dropped_frames` on `is_connected` in `SourceManager._to_public` (`backend/app/capture/manager.py:105-106`), cleared `latestHeader` whenever disconnected/unmounted in `LiveMonitorPage.tsx`, and rendered `"–"` on all 4 telemetry tiles (`Capture FPS`, `Detection FPS`, `Active Tracks`, `Dropped Frames`) whenever `selectedSource.state !== "connected"`.
+- **Verification (test-first):** `backend/tests/test_uimin_step2_stopped_metrics.py` failed on both layers before fix (`2 failed in 12.82s` — `Stale active_tracks for state=stopped: 3`, UI showed `'11.9'` instead of `'–'`); after fix `2 passed in 22.51s`, `npx tsc --noEmit` (`0`), `npm run build` (`0`), full `pytest -q` (`85 passed in 111.45s`).
+
 ### Entry 130 — UI Minimal, step 1: Fix blank space and double vertical scroll in Live Event Timeline
 - **Diagnosis (exact elements/classes/`file:line`):**
   1. **Blank band inside timeline card (`207.6 px` empty region at both `1920x1080` and `1440x900`):** In `frontend/src/pages/LiveMonitorPage.tsx:575`, `<div className="grid grid-cols-1 gap-6 lg:grid-cols-12">` defaults to `align-items: stretch`, stretching the timeline `<Card className="flex flex-col p-4 lg:col-span-4">` (`LiveMonitorPage.tsx:718`) to match the left column (`889.6 px`). Inside that card, `LiveMonitorPage.tsx:729` hard-capped the scroll list with `max-h-[620px]` (`className="sidebar-scrollbar mt-3 max-h-[620px] flex-1 space-y-2 overflow-y-auto pr-1"`), stopping it at `620 px` while the parent `Card` stretched to `889.6 px` (`207.6 px` empty black void beneath the scroll area).

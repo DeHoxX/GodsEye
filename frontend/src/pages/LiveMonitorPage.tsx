@@ -161,9 +161,11 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   useEffect(() => {
     if (!selectedSource || selectedSource.state !== "connected") {
       setWsConnected(false);
+      setLatestHeader(null);
       return;
     }
 
+    setLatestHeader(null);
     let cancelled = false;
     const ws = new WebSocket(buildStreamWsUrl(selectedSource.id));
     ws.binaryType = "arraybuffer";
@@ -217,6 +219,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
     return () => {
       cancelled = true;
+      setLatestHeader(null);
       ws.close();
     };
   }, [selectedSource?.id, selectedSource?.state]);
@@ -626,21 +629,37 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <MetricTile
                   label="Capture FPS"
-                  value={(latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)}
+                  value={
+                    selectedSource.state === "connected"
+                      ? (latestHeader?.capture_fps ?? selectedSource.capture_fps).toFixed(1)
+                      : "–"
+                  }
                 />
                 <MetricTile
                   label="Detection FPS"
-                  value={(latestHeader?.detection_fps ?? selectedSource.detection_fps).toFixed(1)}
-                  highlight
+                  value={
+                    selectedSource.state === "connected"
+                      ? (latestHeader?.detection_fps ?? selectedSource.detection_fps).toFixed(1)
+                      : "–"
+                  }
+                  highlight={selectedSource.state === "connected"}
                 />
                 <MetricTile
                   label="Active Tracks"
-                  value={latestHeader?.active_tracks ?? selectedSource.active_tracks}
-                  highlight
+                  value={
+                    selectedSource.state === "connected"
+                      ? (latestHeader?.active_tracks ?? selectedSource.active_tracks)
+                      : "–"
+                  }
+                  highlight={selectedSource.state === "connected"}
                 />
                 <MetricTile
                   label="Dropped Frames"
-                  value={latestHeader?.dropped_frames ?? selectedSource.dropped_frames}
+                  value={
+                    selectedSource.state === "connected"
+                      ? (latestHeader?.dropped_frames ?? selectedSource.dropped_frames)
+                      : "–"
+                  }
                 />
               </div>
             </Card>
