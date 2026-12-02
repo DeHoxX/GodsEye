@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 148 — Viewport 2, step 5: final checks and clean sign-off
+- Verified zero stray repo processes (`step5_processes.txt`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888` (`step5_ports.txt`: `EMPTY`).
+- Verified `data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`, `step5_db_check.txt`).
+- Re-verified `npx tsc --noEmit` (`EMPTY`, exit `0`), `npm run build` (`✓ built in 4.21s`, exit `0`), and full backend test suite `python -m pytest -q` (`97 passed in 191.85s (0:03:11)`, exit `0`).
+
 ### Entry 147 — Viewport 2, step 4: 7-viewport proof measurements and screenshots
 - Ran `data\test_outputs\viewport2\measure.py` across 7 viewports against production build; all 7 report `overflowPx: 0` with `narListClientHeight: 120`, `narDomRows: 6`, `blankBelowTimelinePx: 17`, and `scrollableAncestors == 1` (timeline inner `div` only):
   - `1920x950`: `overflowPx=0`, `video=437 px` (`46.0%`), `narList=120 px`, `blank=17 px`, `scrollableAncestors=1`
