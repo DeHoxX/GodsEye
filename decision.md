@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 172 — Sources 3, step B6: final pytest, frontend build, and clean environment check
+- **Date**: 2026-12-04
+- **Change**: Updated `SourceManager._to_public` (`backend/app/capture/manager.py:112`) to use `getattr(cap, "last_error_code", None)` so existing mock-worker tests (`test_step3_stale_fps.py`, `test_uimin_step2_stopped_metrics.py`) pass unchanged; stopped the leftover Vite dev server on port `5173` and verified clean repo environment.
+- **Verification**: Full `pytest -q` ran after final edit with `118 passed in 200.56s` (Windows post-summary C++ teardown exit `-1073741819`; prior run hit 1 transient `test_warmup1_startup.py` thumbnail race that passed on rerun and standalone `3 passed`). Frontend `npx tsc --noEmit` exited `0`, `npm run build` exited `0`, ports `8000/5173/8554/8888` free, no repo processes running.
+
 ### Entry 171 — Sources 3, step B5: show plain last_error in Sources and Live Monitor UI and document codes
 - **Date**: 2026-12-03
 - **Change**: Added `SourceErrorCode` / `last_error_code` to `frontend/src/types/api.ts`; updated `frontend/src/pages/SourcesPage.tsx` (show `last_error` only when `!isLive` without `"Last notice:"` prefix, keeping existing minimal style) and `frontend/src/pages/LiveMonitorPage.tsx` (show `selectedSource.last_error` whenever `!isLiveConnected` and `last_error` is set, including `"reconnecting"` RTSP sources); added the error-code table to `docs/SOURCES.md`.
