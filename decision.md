@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 160 — Quota 2, step 1: trigger describe_scene per source on change, min gap, and heartbeat
+- **Date**: 2026-12-03
+- **Change**: Added `vlm_min_gap_sec = 5.0` and `vlm_heartbeat_sec = 30.0` to `backend/app/config.py` (`Settings`), keeping `vlm_interval_sec = 2.0` as the loop check cadence. Updated `VLMWorker` in `backend/app/vlm/worker.py` (`__init__`, `_describe_source_once`) to trigger `describe_scene` per source immediately on first frame, then only on `vlm_heartbeat_sec` or when (person count changed or a new `entered`/`left`/`count_changed` event occurred) AND `vlm_min_gap_sec` elapsed, updating the last-attempt timestamp on every attempt including errors; added `answer_query` stub to `CountingFakeProvider` in `backend/tests/test_quota2_change_based.py`.
+- **Verification**: Ran `pytest tests/test_quota2_change_based.py -q`; observed `4 passed in 3.63s` (exit code `0`).
+
 ### Entry 159 — Quota 2, step 2: add failing change-based VLM trigger tests
 - **Date**: 2026-12-03
 - **Change**: Added `backend/tests/test_quota2_change_based.py` covering static heartbeat cadence, person-count change + `vlm_min_gap_sec` gating, new `entered` event triggering, and failing-provider `min_gap` backoff without crashing, using a counting fake `VLMProvider` and throwaway SQLite DBs.

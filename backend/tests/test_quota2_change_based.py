@@ -50,6 +50,9 @@ class CountingFakeProvider(VLMProvider):
             latency_ms=1.0,
         )
 
+    async def answer_query(self, *args, **kwargs):
+        return "fake"
+
 
 class FakePipeline:
     def __init__(self, source_id: str) -> None:

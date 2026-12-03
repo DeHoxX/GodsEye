@@ -7,6 +7,7 @@ import logging
 import time
 import uuid
 from collections import Counter
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -36,6 +37,9 @@ class VLMWorker:
         event_bus: EventBus,
         interval_sec: float | None = None,
         min_priority_gap_sec: float = 1.0,
+        min_gap_sec: float | None = None,
+        heartbeat_sec: float | None = None,
+        clock: Callable[[], float] | None = None,
         health_probe_interval_sec: float = 60.0,
         health_stale_sec: float = 120.0,
     ) -> None:
@@ -45,6 +49,9 @@ class VLMWorker:
         self.event_bus = event_bus
         self.interval_sec = interval_sec if interval_sec is not None else settings.vlm_interval_sec
         self.min_priority_gap_sec = min_priority_gap_sec
+        self.min_gap_sec = min_gap_sec
+        self.heartbeat_sec = heartbeat_sec
+        self._clock: Callable[[], float] = clock or time.monotonic
         self.health_probe_interval_sec = health_probe_interval_sec
         self.health_stale_sec = health_stale_sec
 
@@ -54,6 +61,8 @@ class VLMWorker:
         self._stop_event = asyncio.Event()
         self._last_frame_by_source: dict[str, int] = {}
         self._last_run_by_source: dict[str, float] = {}
+        self._last_person_count_by_source: dict[str, int] = {}
+        self._seen_event_ids_by_source: dict[str, set[str]] = {}
         self.last_health: ProviderHealth | None = None
         self.last_error: str | None = None
         self._has_probed: bool = False
@@ -194,11 +203,31 @@ class VLMWorker:
             return
 
         _, packet = peek
-        if self._last_frame_by_source.get(source_id) == packet.frame_id:
-            return
+        counts = dict(Counter(d.class_name for d in packet.detections))
+        person_count = counts.get("person", 0)
 
-        now_mono = time.monotonic()
-        if now_mono - self._last_run_by_source.get(source_id, 0.0) < self.min_priority_gap_sec:
+        recent = await self.repo.query_events(source_id=source_id, limit=10)
+        seen_ids = self._seen_event_ids_by_source.setdefault(source_id, set())
+        trigger_events = [
+            ev
+            for ev in recent
+            if ev.event_type in {"entered", "left", "count_changed"} and ev.id not in seen_ids
+        ]
+
+        now_mono = self._clock()
+        last_attempt = self._last_run_by_source.get(source_id)
+        min_gap = self.min_gap_sec if self.min_gap_sec is not None else float(settings.vlm_min_gap_sec)
+        heartbeat = (
+            self.heartbeat_sec if self.heartbeat_sec is not None else float(settings.vlm_heartbeat_sec)
+        )
+
+        is_first = last_attempt is None
+        elapsed = (now_mono - last_attempt) if last_attempt is not None else 0.0
+        is_heartbeat = (not is_first) and (elapsed >= heartbeat)
+        prev_person_count = self._last_person_count_by_source.get(source_id)
+        something_changed = (person_count != prev_person_count) or bool(trigger_events)
+
+        if not (is_first or is_heartbeat or (something_changed and elapsed >= min_gap)):
             return
 
         health = await self.provider.health_check()
@@ -206,10 +235,12 @@ class VLMWorker:
         if health.status != "healthy":
             return
 
+        # Record attempt timestamp and observed state before calling provider so failures also respect min_gap.
         self._last_frame_by_source[source_id] = packet.frame_id
         self._last_run_by_source[source_id] = now_mono
+        self._last_person_count_by_source[source_id] = person_count
+        seen_ids.update(ev.id for ev in recent)
 
-        counts = dict(Counter(d.class_name for d in packet.detections))
         summary = DetectorSummary(
             source_id=source_id,
             frame_id=packet.frame_id,
@@ -225,14 +256,13 @@ class VLMWorker:
             ],
         )
 
-        recent = await self.repo.query_events(source_id=source_id, limit=5)
         recent_dicts = [
             {
                 "event_type": ev.event_type,
                 "label": ev.label,
                 "confidence": ev.confidence,
             }
-            for ev in recent
+            for ev in recent[:5]
         ]
 
         if packet.raw_jpeg_bytes:

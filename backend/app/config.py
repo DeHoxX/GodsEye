@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     # VLM Providers (Milestone C) — keys live only in backend/.env
     vlm_provider: str = "gemini"
     vlm_interval_sec: float = 2.0
+    vlm_min_gap_sec: float = 5.0
+    vlm_heartbeat_sec: float = 30.0
     gemini_api_key: str = Field(
         default="",
         validation_alias=AliasChoices("GEMINI_API_KEY", "GODSEYE_GEMINI_API_KEY"),
