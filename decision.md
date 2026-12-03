@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 170 — Sources 3, step B4: verify all 5 RTSP cases against live MediaMTX
+- **Date**: 2026-12-03
+- **Change**: Verified `CaptureWorker` and `/api/sources` against `data/tools/mediamtx/mediamtx.exe` (throwaway DB, free ports, fake VLM, `cam` / `TestPass123`, `all_others:` + `rtspAuthMethods: [basic]` matching shipped `mediamtx.yml`). Saved table to `data/test_outputs/sources3/b4_results.txt`; terminated MediaMTX/ffmpeg afterwards. No repo source edits.
+- **Verification**: `correct_credentials` -> `connected` (2.2s); `wrong_password` -> `auth_failed` (2.11s); `wrong_path` -> `stream_not_found` (0.11s); `closed_port` -> `connection_refused` (5.66s); `non_routable_host` (`10.255.255.1`) -> `timeout` (6.69s).
+
 ### Entry 169 — Sources 3, step B3: implement RTSP/HTTP diagnostic probe and verify 6 tests
 - **Date**: 2026-12-03
 - **Change**: Added `backend/tests/test_sources3_rtsp_errors.py` (fake TCP socket server returning `401`, `404`, `200`, closed port, silent `timeout`, plus `/api/sources`, `/api/health`, and log password-leak test) and implemented `_probe_stream_error` (`<= 3.0 s` post-failure TCP + RTSP `DESCRIBE` with Basic/Digest auth / stdlib HTTP probe) and `CAP_PROP_OPEN_TIMEOUT_MSEC=3500` in `CaptureWorker._open_capture` (`backend/app/capture/worker.py`).
