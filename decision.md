@@ -59,6 +59,18 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 156 — Quota 1, step 3: replace real Gemini calls in pytest with deterministic offline fake
+- **Changes (`backend/pyproject.toml`, `backend/tests/conftest.py`):**
+  - Registered `live_gemini` pytest marker in `backend/pyproject.toml`.
+  - Added session + per-test `autouse` fixtures in `backend/tests/conftest.py` replacing `create_vlm_provider("gemini")` (across `factory`, `app.main`, and `routes_settings`) and `GeminiVLMProvider.{health_check, probe_health, describe_scene, answer_query}` with `FakeGeminiVLMProvider` (`provider_name="gemini"`, deterministic offline health, scene description, and grounded chat Q&A responses), restoring real methods only when `@pytest.mark.live_gemini` is set.
+  - Guarded `VLMWorker._describe_source_once` in `conftest.py` when `settings.vlm_interval_sec >= 60.0` so seeded-narration tests (`vlm_interval_sec=300.0`) do not get an extra `t=0` live description row that used to be suppressed only by live 429 failures.
+  - Left `backend/app/` completely unchanged (`0` app edits). (Non-pytest scripts under `data/test_outputs/` that directly import `app.main` or call `genai.Client` remain outside pytest scope per Step 3 constraints.)
+- **Existing VLM/Gemini Tests Verified Intact:**
+  - `tests/test_milestones_b_c.py` (`test_vlm_provider_factory_creates_all_adapters` keeps `provider_name == "gemini"` and delegates `claude`/`qwen_local` to real factory; `test_background_vlm_health_probe_and_nonblocking_api_health`, `test_vlm_description_uses_frame_capture_timestamp_despite_latency`, `test_vlm_receives_clean_unannotated_frame` keep assertions intact).
+  - `tests/test_milestone_f_g.py` (chat grounding/retry/fallback/privacy tests) & `tests/test_ui_polish_playwright.py` / `tests/test_warmup1_startup.py` (explicit test stubs) kept intact.
+  - All `28` previously Gemini-calling Playwright/API integration test items (including `test_uimin_step3_status_header`, `test_narration1_history`, `test_viewport2_fit`, `test_viewport4_clipping`, and `test_no_real_gemini`) ran on `FakeGeminiVLMProvider`.
+- **Verification:** `tests/test_no_real_gemini.py` passed (`1 passed in 5.54s`, exit `0`); full `pytest -p count_plugin -q` -> `107 passed in 170.56s` with `counts_after.txt` `TOTAL | 0`; plain full `pytest -q` -> `107 passed in 196.01s`, exit `0`.
+
 ### Entry 155 — Quota 1, step 2: add failing test for default zero real Gemini requests
 - **Test Added:** `backend/tests/test_no_real_gemini.py` (`test_default_settings_make_zero_real_gemini_requests`).
 - **Mechanism:** Boots `app.main.app` on a free port with default `vlm_provider="gemini"`, throwaway DB/thumbnails dir, `vlm_interval_sec=0.5`, connected `test.mp4` file source, seeded events/narrations, and `POST /api/chat/ask`, while spying on `google.genai._api_client.BaseApiClient.{_async_request_once, _request_once}` and outbound `httpx.{AsyncClient, Client}.send`.
