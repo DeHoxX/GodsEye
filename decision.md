@@ -59,6 +59,12 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 158 — Quota 1, step 5: final checks and clean sign-off
+- Verified zero stray repo processes (`data/test_outputs/quota1/step5_env_check.txt`, exit `0`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888`.
+- Verified real DB `E:\GodsEye\data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`).
+- Re-verified `npx tsc --noEmit` and `npm run build` (`✓ built in 3.46s`, `step5_frontend_build.txt`, exit `0`).
+- Re-verified full backend pytest suite (`107 passed in 173.06s (0:02:53)`, `step5_pytest.txt`, exit `0`) with `0` real Gemini requests (`counts_after.txt`: `TOTAL | 0`) and `0` shutdown `EventBus subscriber error` logs.
+
 ### Entry 157 — Quota 1, step 4: diagnose shutdown EventBus error (test-teardown only, no app change)
 - **Symptom Investigated:** `EventBus subscriber error (candidate_event): cannot schedule new futures after shutdown` at `backend/app/events/bus.py:91` -> `backend/app/main.py:107` (`await asyncio.to_thread(target.write_bytes, jpeg_bytes)`) -> `concurrent/futures/thread.py:170` logged after `106 passed in 312.19s` in Viewport 4.
 - **Root-Cause Diagnosis (`data/test_outputs/quota1/step4_diag.py` & `step4_diag.txt`):**
