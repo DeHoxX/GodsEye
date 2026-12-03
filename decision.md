@@ -59,6 +59,16 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 154 — Quota 1, step 1: count baseline Gemini API calls and locate call sites
+- **Context / Problem:** Pytest runs were exhausting the 500 req/day Gemini free tier because tests booting the FastAPI lifespan run `GeminiVLMProvider` (`VLMWorker.run_health_probe_once` and `_describe_source_once`) by default.
+- **Measured Call Sites:**
+  - `backend/app/vlm/providers/gemini.py`: `GeminiVLMProvider.probe_health` (`lines 80-129`, `generate_content` at `99, 106` via `VLMWorker.run_health_probe_once` `backend/app/vlm/worker.py:91`), `GeminiVLMProvider.describe_scene` (`lines 131-190`, `generate_content` at `159, 168` via `VLMWorker._describe_source_once` `backend/app/vlm/worker.py:245`), and chat LLM `GeminiVLMProvider.answer_query` (`lines 192-232`, `generate_content` at `212, 224` via `backend/app/api/routes_chat.py:577, 589, 612, 618`).
+- **Baseline Pytest Count (`data/test_outputs/quota1/counts.txt`, `-p count_plugin`, `106 passed in 188.73s`):** `TOTAL | 39` attempted Gemini requests across 28 test cases (`test_uimin_step3_status_header`: 5, `test_ui_polish_playwright`: 3, `test_uimin_step1_timeline_scroll`: 3, `test_narration1_history`: 2, `test_polish3_step1`: 2, `test_uimin_step2_stopped_metrics`: 2, `test_uireset_step3_webcam_reuse`: 2, and 21 tests with 1 each).
+- **Non-pytest Scripts Calling Gemini / Booting Default `GeminiVLMProvider`:**
+  - Direct `genai.Client` script: `data/test_outputs/model_compare/run_model_compare.py` (`lines 94, 104, 132`).
+  - Helper scripts importing `app.main` (`backend/app/main.py:89` creates `GeminiVLMProvider` when started): `data/test_outputs/narration1/{step1_measure_scroll.py:20, step4_screenshots.py:22}`, `data/test_outputs/polish2/{step2_asgi_server.py:5, step3_asgi_server.py:4, step4_gods_asgi.py:4}`, `data/test_outputs/polish3/step1_asgi_server.py:4`, `data/test_outputs/polish4/{step1_asgi_server.py:4, step4_asgi_server.py:4}`, `data/test_outputs/uimin/step2_probe.py:20`, `data/test_outputs/uireset/serve_spa.py:19`, `data/test_outputs/video1/{step1_measure.py:20, step2_screenshot.py:22}`, `data/test_outputs/viewport1/measure.py:24`, `data/test_outputs/viewport2/{measure.py:24, step1_breakdown.py:23}`, `data/test_outputs/viewport3/measure.py:23`, `data/test_outputs/viewport4/measure.py:23`.
+  - Non-app / non-test scripts under `backend/`: `NONE` (`data/test_outputs/quota1/step1_backend_other_py.txt`).
+
 ### Entry 153 — Viewport 4, step 4: final checks and clean sign-off
 - Verified zero stray repo processes (`step4_processes.txt`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888` (`step4_ports.txt`: `EMPTY`).
 - Verified `data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`, `step4_db_check.txt`).
