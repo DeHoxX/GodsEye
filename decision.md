@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 164 — Quota 3, step 3: keep trigger rule and restore same-frame early return
+- **Date**: 2026-12-03
+- **Change**: Kept the existing change/min_gap/heartbeat trigger (since measured `run180` `(A)=14 <= 1.5 * (C)=21` and `test.mp4` `(A)=6 <= 1.5 * (C)=9`), restored the same-frame early return (`_last_frame_by_source.get(source_id) == packet.frame_id`) in `backend/app/vlm/worker.py`, and updated `backend/tests/test_quota2_change_based.py` to advance frames in live-stream tests plus add `test_same_frame_id_skips_describe_scene`. Left `min_priority_gap_sec` untouched (`worker.py:39,51`, `test_milestones_b_c.py:354,468`).
+- **Verification**: `pytest tests/test_quota2_change_based.py -q` had `1 failed, 4 passed` (`AssertionError` on `test_same_frame_id_skips_describe_scene`) before fix and `5 passed in 4.38s` (exit `0`) after.
+
 ### Entry 163 — Quota 3, step 2: measure trigger frequencies A/B/C on run180 and test.mp4
 - **Date**: 2026-12-03
 - **Change**: Measured `describe_scene` call counts over `detections_run180.csv` (180 s, replayed via `EventEngine`) and `data/sample_videos/test.mp4` (30 s, local `YoloByteTracker` + `EventEngine`, no Gemini calls) using a simulated clock (`min_gap=5.0s`, `heartbeat=30.0s`, `interval=2.0s`, `debounce=2.0s`) in `data/test_outputs/quota3/measure_step2.py`. No repo source files modified.

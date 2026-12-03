@@ -139,12 +139,20 @@ def test_static_scene_calls_only_on_start_and_heartbeats(
             event_bus=EventBus(),
             interval_sec=0.05,
         )
+        async def _feed_static_frames() -> None:
+            while True:
+                await asyncio.sleep(0.04)
+                sm.pipeline.set_person_count(0)
+
+        feeder = asyncio.create_task(_feed_static_frames())
         try:
             await worker.start()
             # Over ~2.4x heartbeat_sec (1.20s): initial call (t~0) + heartbeat 1 (t~0.50) + heartbeat 2 (t~1.00).
             await asyncio.sleep(1.20)
             assert provider.calls == 3
         finally:
+            feeder.cancel()
+            await asyncio.gather(feeder, return_exceptions=True)
             await worker.stop()
             await db.close()
 
@@ -222,6 +230,12 @@ def test_new_entered_event_triggers_single_call(
             event_bus=EventBus(),
             interval_sec=0.05,
         )
+        async def _feed_static_frames() -> None:
+            while True:
+                await asyncio.sleep(0.04)
+                sm.pipeline.set_person_count(0)
+
+        feeder = asyncio.create_task(_feed_static_frames())
         try:
             await worker.start()
             await asyncio.sleep(0.30)
@@ -245,6 +259,8 @@ def test_new_entered_event_triggers_single_call(
             await asyncio.sleep(0.25)
             assert provider.calls == 2
         finally:
+            feeder.cancel()
+            await asyncio.gather(feeder, return_exceptions=True)
             await worker.stop()
             await db.close()
 
@@ -286,6 +302,37 @@ def test_failing_provider_respects_min_gap_and_does_not_crash(
             await asyncio.sleep(0.30)
             assert provider.calls == 2
             assert worker._task is not None and not worker._task.done()
+        finally:
+            await worker.stop()
+            await db.close()
+
+    asyncio.run(_run())
+
+
+def test_same_frame_id_skips_describe_scene(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def _run() -> None:
+        monkeypatch.setattr(settings, "thumbnails_dir", tmp_path / "thumbs")
+        monkeypatch.setattr(settings, "vlm_interval_sec", 0.05)
+        monkeypatch.setattr(settings, "vlm_min_gap_sec", 0.15, raising=False)
+        monkeypatch.setattr(settings, "vlm_heartbeat_sec", 0.30, raising=False)
+
+        db, repo = await _make_repo(tmp_path, "src-same-frame")
+        provider = CountingFakeProvider()
+        sm = FakeSourceManager("src-same-frame")
+        worker = VLMWorker(
+            provider=provider,
+            source_manager=sm,  # type: ignore[arg-type]
+            repo=repo,
+            event_bus=EventBus(),
+            interval_sec=0.05,
+        )
+        try:
+            await worker.start()
+            # Frame id stays frozen at 1 across >2x heartbeat_sec: must describe only once.
+            await asyncio.sleep(0.80)
+            assert provider.calls == 1
         finally:
             await worker.stop()
             await db.close()

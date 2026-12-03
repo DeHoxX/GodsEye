@@ -203,6 +203,9 @@ class VLMWorker:
             return
 
         _, packet = peek
+        if self._last_frame_by_source.get(source_id) == packet.frame_id:
+            return
+
         counts = dict(Counter(d.class_name for d in packet.detections))
         person_count = counts.get("person", 0)
 
