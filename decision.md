@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 155 — Quota 1, step 2: add failing test for default zero real Gemini requests
+- **Test Added:** `backend/tests/test_no_real_gemini.py` (`test_default_settings_make_zero_real_gemini_requests`).
+- **Mechanism:** Boots `app.main.app` on a free port with default `vlm_provider="gemini"`, throwaway DB/thumbnails dir, `vlm_interval_sec=0.5`, connected `test.mp4` file source, seeded events/narrations, and `POST /api/chat/ask`, while spying on `google.genai._api_client.BaseApiClient.{_async_request_once, _request_once}` and outbound `httpx.{AsyncClient, Client}.send`.
+- **Pre-fix Run (`data/test_outputs/quota1/step2_test_before.txt`, exit `1`):** Failed as expected after recording 5 attempted POST requests to `https://generativelanguage.googleapis.com/v1/models/gemini-3.5-flash-lite:generateContent` (`probe_health`, `describe_scene`, and `routes_chat.ask_video_chat` retry).
+
 ### Entry 154 — Quota 1, step 1: count baseline Gemini API calls and locate call sites
 - **Context / Problem:** Pytest runs were exhausting the 500 req/day Gemini free tier because tests booting the FastAPI lifespan run `GeminiVLMProvider` (`VLMWorker.run_health_probe_once` and `_describe_source_once`) by default.
 - **Measured Call Sites:**
