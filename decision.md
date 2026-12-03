@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 162 — Quota 3, step 1: valid failing-before AssertionError proof on old worker
+- **Date**: 2026-12-03
+- **Change**: Verified `backend/tests/test_quota2_change_based.py` against the pre-Quota-2 `VLMWorker` (`2f28eaf`) while keeping `vlm_min_gap_sec`/`vlm_heartbeat_sec` on `Settings`, then restored `HEAD` `backend/app/vlm/worker.py`.
+- **Verification**: All 4 tests failed with `AssertionError` on call counts against `2f28eaf` (`4 failed in 3.10s`, exit `1`); after restoring `HEAD` `worker.py` (`git diff` empty), all 4 passed (`4 passed in 3.57s`, exit `0`).
+
 ### Entry 161 — Quota 2, step 3: full pytest, frontend build, and clean environment check
 - **Date**: 2026-12-03
 - **Change**: Verified full backend test suite, frontend TypeScript and production build, and clean runtime environment after Quota 2 changes.
