@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 159 — Quota 2, step 2: add failing change-based VLM trigger tests
+- **Date**: 2026-12-03
+- **Change**: Added `backend/tests/test_quota2_change_based.py` covering static heartbeat cadence, person-count change + `vlm_min_gap_sec` gating, new `entered` event triggering, and failing-provider `min_gap` backoff without crashing, using a counting fake `VLMProvider` and throwaway SQLite DBs.
+- **Verification**: Ran `pytest tests/test_quota2_change_based.py -q` before the implementation; observed `4 failed, 4 errors` (exit code `1`, `Settings` lacks `vlm_min_gap_sec`).
+
 ### Entry 158 — Quota 1, step 5: final checks and clean sign-off
 - Verified zero stray repo processes (`data/test_outputs/quota1/step5_env_check.txt`, exit `0`) and zero listeners on ports `3000`, `5173`, `8000`, `8554`, `8888`.
 - Verified real DB `E:\GodsEye\data\godseye.db` untouched (`872448` bytes, `LastWriteTime : 12/2/2026 3:16:07 PM`).
