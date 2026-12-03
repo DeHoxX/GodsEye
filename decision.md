@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 163 — Quota 3, step 2: measure trigger frequencies A/B/C on run180 and test.mp4
+- **Date**: 2026-12-03
+- **Change**: Measured `describe_scene` call counts over `detections_run180.csv` (180 s, replayed via `EventEngine`) and `data/sample_videos/test.mp4` (30 s, local `YoloByteTracker` + `EventEngine`, no Gemini calls) using a simulated clock (`min_gap=5.0s`, `heartbeat=30.0s`, `interval=2.0s`, `debounce=2.0s`) in `data/test_outputs/quota3/measure_step2.py`. No repo source files modified.
+- **Verification**: At `interval=2.0s` on `run180`: `(A) 14` (`4.67/min`), `(B) 13` (`4.33/min`), `(C) 14` (`4.67/min`), ratio `A/C = 1.00x`; on `test.mp4`: `(A) 6`, `(B) 6`, `(C) 6` (`12.0/min`). Since `A <= 1.5 * C`, debouncing is not needed under `min_gap=5.0s`.
+
 ### Entry 162 — Quota 3, step 1: valid failing-before AssertionError proof on old worker
 - **Date**: 2026-12-03
 - **Change**: Verified `backend/tests/test_quota2_change_based.py` against the pre-Quota-2 `VLMWorker` (`2f28eaf`) while keeping `vlm_min_gap_sec`/`vlm_heartbeat_sec` on `Settings`, then restored `HEAD` `backend/app/vlm/worker.py`.
