@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 169 — Sources 3, step B3: implement RTSP/HTTP diagnostic probe and verify 6 tests
+- **Date**: 2026-12-03
+- **Change**: Added `backend/tests/test_sources3_rtsp_errors.py` (fake TCP socket server returning `401`, `404`, `200`, closed port, silent `timeout`, plus `/api/sources`, `/api/health`, and log password-leak test) and implemented `_probe_stream_error` (`<= 3.0 s` post-failure TCP + RTSP `DESCRIBE` with Basic/Digest auth / stdlib HTTP probe) and `CAP_PROP_OPEN_TIMEOUT_MSEC=3500` in `CaptureWorker._open_capture` (`backend/app/capture/worker.py`).
+- **Verification**: All 6 tests failed with `AssertionError` before the probe (`6 failed in 143.67s`, exit `1`) and all 6 passed after (`6 passed in 27.95s`, exit `0`) with zero credential leaks.
+
 ### Entry 168 — Sources 3, step B2: add last_error_code field and plain stream error messages
 - **Date**: 2026-12-03
 - **Change**: Defined `SourceErrorCode` (`auth_failed`, `stream_not_found`, `connection_refused`, `host_unreachable`, `timeout`, `decode_failed`, `unknown`) and `STREAM_ERROR_MESSAGES` in `backend/app/capture/base.py`, added `last_error_code` next to `last_error` on `SourcePublic`, added `last_error_code` / `error_code` parameter to `CaptureWorker._set_state` (`backend/app/capture/worker.py`), and mapped it in `SourceManager._to_public` (`backend/app/capture/manager.py`).
