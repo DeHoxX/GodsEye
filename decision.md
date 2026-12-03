@@ -59,6 +59,13 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 157 — Quota 1, step 4: diagnose shutdown EventBus error (test-teardown only, no app change)
+- **Symptom Investigated:** `EventBus subscriber error (candidate_event): cannot schedule new futures after shutdown` at `backend/app/events/bus.py:91` -> `backend/app/main.py:107` (`await asyncio.to_thread(target.write_bytes, jpeg_bytes)`) -> `concurrent/futures/thread.py:170` logged after `106 passed in 312.19s` in Viewport 4.
+- **Root-Cause Diagnosis (`data/test_outputs/quota1/step4_diag.py` & `step4_diag.txt`):**
+  - **Normal server shutdown cannot hit this:** During normal `uvicorn` shutdown (`uvicorn/server.py:281-312`), `await self.lifespan.shutdown()` runs `backend/app/main.py:165-170` (`vlm_worker.stop()` -> `manager.shutdown_all()` -> `await event_bus.stop()` -> `await db.close()`) to completion *before* `server.serve()` returns and *before* `asyncio.Runner.close()` (`asyncio/runners.py:72`) calls `loop.shutdown_default_executor()`. Confirmed in `step4_diag.txt` Cases 1 & 2 with `40` queued `candidate_event`s: normal `uvicorn` shutdown (`thread.is_alive=False`, `join_elapsed=0.109s`, `errors=[]`) and `TestClient` exit (`errors=[]`) both finished with zero errors.
+  - **Why it happened in test teardown:** Playwright regression tests launch `uvicorn.Server` on a `daemon=True` thread and tear down with `server.should_exit = True; thread.join(timeout=10)`. If `lifespan`/worker shutdown exceeds the 10s join timeout (e.g., blocked by 30s FFmpeg RTSP connect timeouts or slow VLM calls), pytest continues and exits (`106 passed`) while the daemon thread is still alive. As Python enters interpreter shutdown / executor teardown while `EventBus._dispatch_loop` is still handling queued `candidate_event`s at `main.py:107`, `executor.submit()` raises `RuntimeError: cannot schedule new futures after shutdown`, reproduced verbatim in `step4_diag.txt` Case 3 (`thread.py:170`).
+- **Action Taken:** None in `backend/app/` or tests (verified test-teardown-only; `0` occurrences in clean Step 3 full runs `step3_counts_run.txt` and `step3_pytest_full.txt`).
+
 ### Entry 156 — Quota 1, step 3: replace real Gemini calls in pytest with deterministic offline fake
 - **Changes (`backend/pyproject.toml`, `backend/tests/conftest.py`):**
   - Registered `live_gemini` pytest marker in `backend/pyproject.toml`.
