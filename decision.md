@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 165 — Quota 3, step 4: full pytest, frontend build, and clean environment check
+- **Date**: 2026-12-03
+- **Change**: Verified full backend test suite, frontend TypeScript and production build, clean ports/processes, and untouched `data/godseye.db` after Quota 3.
+- **Verification**: Full `pytest -q` passed (`112 passed in 192.10s`, exit `0`); `npx tsc --noEmit` exited `0`; `npm run build` exited `0`; ports `8000, 5173, 8554, 8888` free; no repo processes running.
+
 ### Entry 164 — Quota 3, step 3: keep trigger rule and restore same-frame early return
 - **Date**: 2026-12-03
 - **Change**: Kept the existing change/min_gap/heartbeat trigger (since measured `run180` `(A)=14 <= 1.5 * (C)=21` and `test.mp4` `(A)=6 <= 1.5 * (C)=9`), restored the same-frame early return (`_last_frame_by_source.get(source_id) == packet.frame_id`) in `backend/app/vlm/worker.py`, and updated `backend/tests/test_quota2_change_based.py` to advance frames in live-stream tests plus add `test_same_frame_id_skips_describe_scene`. Left `min_priority_gap_sec` untouched (`worker.py:39,51`, `test_milestones_b_c.py:354,468`).
