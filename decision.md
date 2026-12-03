@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 166 — Sources 3, step A: inspect and back up real DB; skip deletion due to A3 mismatch guard
+- **Date**: 2026-12-03
+- **Change**: Stopped the running backend on port 8000 (PIDs 4468/10356/11660), backed up `data/godseye.db*` to `data/backups/godseye_before_sources3.db*`, and inspected `sources`, `events`, `descriptions`, and `source_modules` counts plus `PRAGMA integrity_check`. Did NOT delete any rows from `data/godseye.db`.
+- **Verification**: `PRAGMA integrity_check = ok`; `sources=7`, `events=158`, `descriptions=403`, `source_modules=0`. Rows found: 4x `Webcam 0`, 1x `Webcam`, 1x `IP Camera`, 1x `Perimeter RTSP Draft` — differs from expected `6x Webcam 0 + Perimeter RTSP Draft`, so deletion was skipped per A3 safety rule.
+
 ### Entry 165 — Quota 3, step 4: full pytest, frontend build, and clean environment check
 - **Date**: 2026-12-03
 - **Change**: Verified full backend test suite, frontend TypeScript and production build, clean ports/processes, and untouched `data/godseye.db` after Quota 3.
