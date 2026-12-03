@@ -109,6 +109,7 @@ class SourceManager:
             dropped_frames=dropped if is_connected else 0,
             reconnect_attempts=cap.reconnect_attempts if cap is not None else 0,
             last_error=cap.last_error if cap is not None else None,
+            last_error_code=cap.last_error_code if cap is not None else None,
             last_read_ms=cap.last_read_ms if cap is not None else None,
             read_ms_p95=cap.read_ms_p95 if cap is not None else None,
             driver_fps=cap.driver_fps if (cap is not None and is_connected and cfg.kind == "webcam") else None,

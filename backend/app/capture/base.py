@@ -13,6 +13,24 @@ from pydantic import BaseModel, Field
 T = TypeVar("T")
 
 SourceKind = Literal["webcam", "rtsp", "file"]
+SourceErrorCode = Literal[
+    "auth_failed",
+    "stream_not_found",
+    "connection_refused",
+    "host_unreachable",
+    "timeout",
+    "decode_failed",
+    "unknown",
+]
+STREAM_ERROR_MESSAGES: dict[SourceErrorCode, str] = {
+    "auth_failed": "Wrong username or password",
+    "stream_not_found": "Stream path not found on the camera",
+    "connection_refused": "Camera refused the connection (is the port right?)",
+    "host_unreachable": "Camera not reachable (check IP and network)",
+    "timeout": "Camera did not answer in time",
+    "decode_failed": "Camera is reachable but the video could not be read",
+    "unknown": "Could not connect to camera stream",
+}
 SourceState = Literal[
     "idle",
     "connecting",
@@ -199,6 +217,7 @@ class SourcePublic(BaseModel):
     dropped_frames: int
     reconnect_attempts: int
     last_error: str | None = None
+    last_error_code: SourceErrorCode | None = None
     last_read_ms: float | None = None
     read_ms_p95: float | None = None
     driver_fps: float | None = None

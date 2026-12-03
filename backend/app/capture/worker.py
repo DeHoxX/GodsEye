@@ -16,6 +16,7 @@ import cv2
 from app.capture.base import (
     FramePacket,
     LatestSlot,
+    SourceErrorCode,
     SourceRuntimeConfig,
     SourceState,
     mask_uri_credentials,
@@ -46,6 +47,7 @@ class CaptureWorker:
         self.height: int | None = None
         self.reconnect_attempts: int = 0
         self.last_error: str | None = None
+        self.last_error_code: SourceErrorCode | None = None
         self.last_read_ms: float | None = None
         self._read_ms_window: deque[float] = deque(maxlen=100)
         self._last_slow_read_warn_ts: float = 0.0
@@ -88,10 +90,16 @@ class CaptureWorker:
         self._thread = None
         self._set_state("stopped")
 
-    def _set_state(self, state: SourceState, error: str | None = None) -> None:
+    def _set_state(
+        self,
+        state: SourceState,
+        error: str | None = None,
+        error_code: SourceErrorCode | None = None,
+    ) -> None:
         with self._state_lock:
             self.state = state
             self.last_error = error
+            self.last_error_code = error_code
             if state != "connected":
                 self.capture_fps = 0.0
                 self.driver_fps = None

@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 168 — Sources 3, step B2: add last_error_code field and plain stream error messages
+- **Date**: 2026-12-03
+- **Change**: Defined `SourceErrorCode` (`auth_failed`, `stream_not_found`, `connection_refused`, `host_unreachable`, `timeout`, `decode_failed`, `unknown`) and `STREAM_ERROR_MESSAGES` in `backend/app/capture/base.py`, added `last_error_code` next to `last_error` on `SourcePublic`, added `last_error_code` / `error_code` parameter to `CaptureWorker._set_state` (`backend/app/capture/worker.py`), and mapped it in `SourceManager._to_public` (`backend/app/capture/manager.py`).
+- **Verification**: Field defaults cleanly to `None` before B3 probe tests and implementation so Step B3 tests fail on `AssertionError` rather than missing attribute.
+
 ### Entry 167 — Sources 3, step B1: diagnose RTSP open failure path and select 3s post-failure probe
 - **Date**: 2026-12-03
 - **Change**: Diagnosed `CaptureWorker._open_capture` (`backend/app/capture/worker.py:188-205`) and `_run_loop` (`lines 212-231`); saved analysis to `data/test_outputs/sources3/b1_diagnosis.txt` with no repo source edits.
