@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 167 — Sources 3, step B1: diagnose RTSP open failure path and select 3s post-failure probe
+- **Date**: 2026-12-03
+- **Change**: Diagnosed `CaptureWorker._open_capture` (`backend/app/capture/worker.py:188-205`) and `_run_loop` (`lines 212-231`); saved analysis to `data/test_outputs/sources3/b1_diagnosis.txt` with no repo source edits.
+- **Verification**: Documented chosen post-failure diagnostic probe (`<= 3.0 s` total, rate-limited once per failed reconnect): TCP connect + `RTSP DESCRIBE` (Basic + optional Digest challenge) for `rtsp(s)://` and stdlib HTTP probe for `http(s)://`, mapping causes to `last_error_code` + credential-free plain-English `last_error`.
+
 ### Entry 166 — Sources 3, step A: inspect and back up real DB; skip deletion due to A3 mismatch guard
 - **Date**: 2026-12-03
 - **Change**: Stopped the running backend on port 8000 (PIDs 4468/10356/11660), backed up `data/godseye.db*` to `data/backups/godseye_before_sources3.db*`, and inspected `sources`, `events`, `descriptions`, and `source_modules` counts plus `PRAGMA integrity_check`. Did NOT delete any rows from `data/godseye.db`.
