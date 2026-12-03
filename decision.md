@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 161 — Quota 2, step 3: full pytest, frontend build, and clean environment check
+- **Date**: 2026-12-03
+- **Change**: Verified full backend test suite, frontend TypeScript and production build, and clean runtime environment after Quota 2 changes.
+- **Verification**: `pytest -q` passed (`111 passed in 226.98s`, exit code `0`); `npx tsc --noEmit` exited `0`; `npm run build` exited `0`; no repo processes running and ports `8000, 5173, 8554, 8888` not listening; `data/godseye.db` untouched.
+
 ### Entry 160 — Quota 2, step 1: trigger describe_scene per source on change, min gap, and heartbeat
 - **Date**: 2026-12-03
 - **Change**: Added `vlm_min_gap_sec = 5.0` and `vlm_heartbeat_sec = 30.0` to `backend/app/config.py` (`Settings`), keeping `vlm_interval_sec = 2.0` as the loop check cadence. Updated `VLMWorker` in `backend/app/vlm/worker.py` (`__init__`, `_describe_source_once`) to trigger `describe_scene` per source immediately on first frame, then only on `vlm_heartbeat_sec` or when (person count changed or a new `entered`/`left`/`count_changed` event occurred) AND `vlm_min_gap_sec` elapsed, updating the last-attempt timestamp on every attempt including errors; added `answer_query` stub to `CountingFakeProvider` in `backend/tests/test_quota2_change_based.py`.
