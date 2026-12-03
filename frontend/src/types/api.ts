@@ -2,6 +2,15 @@
 
 export type SourceKind = "webcam" | "rtsp" | "file";
 
+export type SourceErrorCode =
+  | "auth_failed"
+  | "stream_not_found"
+  | "connection_refused"
+  | "host_unreachable"
+  | "timeout"
+  | "decode_failed"
+  | "unknown";
+
 export type SourceState =
   | "idle"
   | "connecting"
@@ -53,6 +62,7 @@ export interface SourceItem {
   dropped_frames: number;
   reconnect_attempts: number;
   last_error: string | null;
+  last_error_code?: SourceErrorCode | null;
   driver_fps?: number | null;
   driver_fourcc?: string | null;
   driver_exposure?: number | null;

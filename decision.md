@@ -59,6 +59,11 @@ Privacy comes first: GodsEyE never recognizes faces or identifies who someone is
 
 ## Change log
 
+### Entry 171 — Sources 3, step B5: show plain last_error in Sources and Live Monitor UI and document codes
+- **Date**: 2026-12-03
+- **Change**: Added `SourceErrorCode` / `last_error_code` to `frontend/src/types/api.ts`; updated `frontend/src/pages/SourcesPage.tsx` (show `last_error` only when `!isLive` without `"Last notice:"` prefix, keeping existing minimal style) and `frontend/src/pages/LiveMonitorPage.tsx` (show `selectedSource.last_error` whenever `!isLiveConnected` and `last_error` is set, including `"reconnecting"` RTSP sources); added the error-code table to `docs/SOURCES.md`.
+- **Verification**: Proceeding to B6 (`npx tsc --noEmit`, `npm run build`, and full `pytest`).
+
 ### Entry 170 — Sources 3, step B4: verify all 5 RTSP cases against live MediaMTX
 - **Date**: 2026-12-03
 - **Change**: Verified `CaptureWorker` and `/api/sources` against `data/tools/mediamtx/mediamtx.exe` (throwaway DB, free ports, fake VLM, `cam` / `TestPass123`, `all_others:` + `rtspAuthMethods: [basic]` matching shipped `mediamtx.yml`). Saved table to `data/test_outputs/sources3/b4_results.txt`; terminated MediaMTX/ffmpeg afterwards. No repo source edits.

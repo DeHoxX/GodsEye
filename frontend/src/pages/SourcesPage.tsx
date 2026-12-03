@@ -365,9 +365,9 @@ export const SourcesPage: React.FC<SourcesPageProps> = ({
                             <span>AutoExp: {src.driver_auto_exposure ?? "—"}</span>
                           </div>
                         )}
-                      {src.last_error && (
+                      {!isLive && src.last_error && (
                         <p className="mt-1.5 font-mono text-[11px] text-destructive">
-                          Last notice: {maskUriPassword(src.last_error)}
+                          {maskUriPassword(src.last_error)}
                         </p>
                       )}
                     </div>

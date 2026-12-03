@@ -4,7 +4,7 @@
 
 - **API (`POST /api/sources`, `backend/app/capture/manager.py`, `base.py`, `db/repositories.py`)**:
   - `file`: local file path (absolute or relative to repo root; must exist on disk). Uses `CAP_PROP_FPS` (or `30.0` if missing/out of range) unless `target_fps` is set; supports `loop_file`.
-  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|stimeout;5000000|rw_timeout;5000000`), masks credentials (`scheme://***:***@host/...`) in all API responses, reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), zeros `capture_fps` and `detection_fps` whenever `state != "connected"`, and paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset.
+  - `rtsp`: URL starting with `rtsp://`, `rtsps://`, `http://`, or `https://`. Uses FFmpeg TCP transport options (`rtsp_transport;tcp|timeout;3500000|stimeout;3500000|rw_timeout;3500000`), masks credentials (`scheme://***:***@host/...`) in all API responses, reconnects on drop (`[1, 2, 5, 10, 15] s` backoff), zeros `capture_fps` and `detection_fps` whenever `state != "connected"`, paces `http://`/`https://` streams at valid `CAP_PROP_FPS` when `target_fps` is unset, and runs a `<= 3 s` post-failure diagnostic probe once per failed reconnect to populate `last_error_code` and `last_error` without exposing credentials.
   - `webcam`: non-negative integer camera index (e.g., `"0"`), opened via `CAP_DSHOW` on Windows then default backend.
 
 ## Credential Storage
@@ -14,6 +14,20 @@ Source credentials (for example `rtsp://user:password@host/stream`) are stored u
   - Frames wider than `max_stream_width` (`1280`) are downscaled once via `cv2.INTER_AREA` before `YOLO.predict` and scaled back to source coordinates (inputs `<= 1280` such as `720p` and `768x432` remain unresized).
   - Overlay drawing and browser JPEG encoding are skipped when zero WS/MJPEG stream consumers are connected (rendered lazily on snapshot or event candidates), and VLM `raw_jpeg` is encoded on demand instead of every frame.
 - **UI (`frontend/src/pages/SourcesPage.tsx`)**: Exposes `file` ("Video File"), `rtsp` ("RTSP / IP Camera"), and `webcam` ("Local Webcam"), optional `target_fps` (`1–60`), and `loop_file` for files.
+
+## Stream Error Codes (`last_error_code` / `last_error`)
+
+When an `rtsp` or `http(s)` source fails to open, `CaptureWorker` probes the endpoint once per reconnect attempt (`<= 3 s`) and reports credential-free machine codes and plain UI messages on `/api/sources`:
+
+| `last_error_code` | Plain `last_error` message | Cause |
+| :--- | :--- | :--- |
+| `auth_failed` | `Wrong username or password` | RTSP/HTTP `401` or `403` authentication failure |
+| `stream_not_found` | `Stream path not found on the camera` | RTSP/HTTP `404` or `410` missing path |
+| `connection_refused` | `Camera refused the connection (is the port right?)` | TCP connection refused on target host/port |
+| `host_unreachable` | `Camera not reachable (check IP and network)` | DNS failure or host/network unreachable |
+| `timeout` | `Camera did not answer in time` | Connect/probe timeout (`> 3 s`) or HTTP `408`/`504` |
+| `decode_failed` | `Camera is reachable but the video could not be read` | Endpoint replied `2xx` (`200 OK`) but OpenCV failed to decode stream |
+| `unknown` | `Could not connect to camera stream` | Other unexpected protocol or transport error |
 
 ## Tested Sources & Measured Limits (VLM OFF)
 

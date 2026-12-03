@@ -645,13 +645,13 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 {!isLiveConnected ? (
                   <div className="max-w-md px-6 text-center">
                     <p className="text-sm font-medium text-muted-foreground">
-                      {selectedSource.state === "error"
-                        ? selectedSource.last_error
-                          ? selectedSource.kind === "webcam"
-                            ? formatWebcamError(selectedSource.last_error)
-                            : selectedSource.last_error
-                          : "Could not open feed"
-                        : formatSourceStatusLabel(selectedSource.state)}
+                      {selectedSource.last_error
+                        ? selectedSource.kind === "webcam"
+                          ? formatWebcamError(selectedSource.last_error)
+                          : selectedSource.last_error
+                        : selectedSource.state === "error"
+                          ? "Could not open feed"
+                          : formatSourceStatusLabel(selectedSource.state)}
                     </p>
                   </div>
                 ) : (
